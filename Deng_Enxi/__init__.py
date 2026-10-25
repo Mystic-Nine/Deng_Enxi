@@ -3,7 +3,6 @@ from config import config
 import uvloop
 from cachetools import TTLCache
 import logging
-from telethon import TelegramClient
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 import time 
 from datetime import datetime
@@ -29,7 +28,6 @@ logging.basicConfig(
 
 logging.getLogger("httpx").setLevel(logging.ERROR)
 logging.getLogger("pyrogram").setLevel(logging.ERROR)
-logging.getLogger("telethon").setLevel(logging.ERROR)
 
 log = logging.getLogger(__name__)
 
@@ -51,14 +49,6 @@ class App(Client):
 )
 
 app = App()
-
-telebot = TelegramClient(
-    "telebot_LOL",
-    config.API_ID,
-    config.API_HASH,
-    timeout=30,
-    connection_retries=5
-)
 
 BACKUP_FILE_JSON = "last_backup.json"  
 
@@ -82,4 +72,3 @@ JOIN_UPDATE_GROUP = 16
 SUGGEST_MODE_GROUP = 18
 FAST_TYPING_GROUP = 19
 WORDSEEK_GROUP = 20
-PDF_INPUT_GROUP = 21

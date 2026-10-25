@@ -1,5 +1,4 @@
 import os
-import re
 import json
 import shlex
 import shutil
@@ -9,7 +8,6 @@ from pyrogram import filters, Client
 from pyrogram.types import Message
 from Deng_Enxi import app
 from config import config
-from Deng_Enxi.Functions.downloader import download_http_file
 from Deng_Enxi.Functions.auto_rename_utils import progress_for_pyrogram
 
 
@@ -26,29 +24,13 @@ def get_ffcode_template(quality: str) -> str:
     return config.FFCODE_720
 
 
-def extract_media_and_url(message: Message):
-    args = message.text.split()[1:] if message.text else []
-
-    url = None
+def extract_media(message: Message):
     media_msg = None
-
-    time_args = []
-    for arg in args:
-        if re.match(r'^https?://[^\s]+$', arg):
-            url = arg
-        else:
-            time_args.append(arg)
-
-    if not url and message.reply_to_message:
+    if message.reply_to_message:
         reply = message.reply_to_message
         if reply.video or reply.document or reply.animation:
             media_msg = reply
-        elif reply.text:
-            url_match = re.search(r'(https?://[^\s]+)', reply.text)
-            if url_match:
-                url = url_match.group(1)
-
-    return media_msg, url, time_args
+    return media_msg
 
 
 async def get_video_duration(file_path: str) -> float:
@@ -145,7 +127,7 @@ async def monitor_ffmpeg_progress(process, progress_file, total_duration, sts, q
         await asyncio.sleep(3)
 
 
-@app.on_message(filters.command(["360p", "480p", "720p", "encode"], prefixes=config.COMMAND_PREFIXES))
+@app.on_message(filters.command(["1080p", "720p", "480p", "360p", "encode"], prefixes=config.COMMAND_PREFIXES))
 async def encode_cmd(client: Client, message: Message):
     cmd_name = message.command[0].lower() if message.command else "encode"
 
@@ -154,19 +136,24 @@ async def encode_cmd(client: Client, message: Message):
         args = message.text.split()[1:] if message.text else []
         if args and any(res in args[0].lower() for res in ["1080", "720", "480", "360"]):
             quality = args[0].lower()
+            if not quality.endswith("p"):
+                quality += "p"
         else:
             quality = "720p"
 
     if quality not in ["1080p", "1080", "720p", "720", "480p", "480", "360p", "360"]:
         quality = "720p"
 
-    media_msg, url, _ = extract_media_and_url(message)
+    if not quality.endswith("p"):
+        quality += "p"
 
-    if not media_msg and not url:
+    media_msg = extract_media(message)
+
+    if not media_msg:
         return await message.reply_text(
             "**Encode Commands Usage:**\n\n"
-            "• Reply to a video/file or send a URL with `/360p`, `/480p`, `/720p`, or `/encode`.\n"
-            "• Example: `/720p https://example.com/video.mp4` or reply to a video with `/720p`."
+            "• Reply to a video/file message with `/1080p`, `/720p`, `/480p`, `/360p`, or `/encode [quality]`.\n"
+            "• Example: Reply to a video with `/1080p` or `/encode 1080p`."
         )
 
     sts = await message.reply_text("⏳ Downloading video for encoding...")
@@ -182,21 +169,12 @@ async def encode_cmd(client: Client, message: Message):
 
     try:
         c_time = time.time()
-        if media_msg:
-            input_path = await client.download_media(
-                media_msg,
-                file_name=os.path.join(temp_dir, "input_video"),
-                progress=progress_for_pyrogram,
-                progress_args=("Downloading", sts, c_time, f"Encode ({quality})")
-            )
-        elif url:
-            input_path = await download_http_file(
-                url,
-                dest_dir=temp_dir,
-                custom_filename="input_video.mp4",
-                progress=progress_for_pyrogram,
-                progress_args=("Downloading", sts, c_time, f"Encode ({quality})")
-            )
+        input_path = await client.download_media(
+            media_msg,
+            file_name=os.path.join(temp_dir, "input_video"),
+            progress=progress_for_pyrogram,
+            progress_args=("Downloading", sts, c_time, f"Encode ({quality})")
+        )
 
         if not input_path or not os.path.exists(input_path):
             return await sts.edit_text("❌ Failed to download input video.")
@@ -279,10 +257,11 @@ async def encode_cmd(client: Client, message: Message):
 __module__ = "Encode"
 __help__ = """**Video Encoding Commands**
 
-- `/360p`: Encode video to 360p resolution.
-- `/480p`: Encode video to 480p resolution.
+- `/1080p`: Encode video to 1080p resolution.
 - `/720p`: Encode video to 720p resolution.
+- `/480p`: Encode video to 480p resolution.
+- `/360p`: Encode video to 360p resolution.
 - `/encode [quality]`: Encode video to target resolution (default: 720p).
 
-**Usage:** Reply to a video/file message or pass a video link directly with any of the above commands.
+**Usage:** Reply to a video/file message with any of the above commands.
 """

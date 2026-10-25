@@ -14,21 +14,23 @@ from pyrogram.types import Message, InlineKeyboardButton, InlineKeyboardMarkup
 from pyrogram.enums import ChatAction, ChatMemberStatus
 from pyrogram.errors import UserNotParticipant
 from datetime import datetime, timedelta
-from concurrent.futures import ThreadPoolExecutor  # Added missing import
+from concurrent.futures import ThreadPoolExecutor
 from Deng_Enxi.Functions.auto_rename_utils import progress_for_pyrogram, humanbytes, convert
-from Deng_Enxi.Functions.downloader import download_http_file
 from Deng_Enxi.Plugins.marge import user_sessions as marge_sessions
 from Deng_Enxi.Database.rename_db import rename_db
 from Deng_Enxi.Database.metadata_db import metadata_db
 rexbots = rename_db
-from pyrogram import Client, filters
 from config import Config
 from Deng_Enxi import app
 from functools import wraps
 from os import makedirs
-Semaphore = asyncio.Semaphore(3)  # Fixed: Should be asyncio.Semaphore
+
+Semaphore = asyncio.Semaphore(3)
 chat_data_cache = {}
 thread_pool = ThreadPoolExecutor(max_workers=4)
+
+logger = logging.getLogger(__name__)
+
 # ========== Decorators ==========
 
 def check_ban(func):
@@ -50,19 +52,14 @@ def check_ban(func):
 async def check_user_premium(user_id):
     """Check if user has premium access - handles missing method gracefully"""
     try:
-        # First check if the method exists
         if hasattr(rexbots, 'has_premium_access'):
             return await rexbots.has_premium_access(user_id)
         else:
-            # Fallback: Check database directly
             user_data = await rexbots.col.find_one({"_id": user_id})
             if not user_data:
                 return False
 
-            # Check for premium in user data
             premium_data = user_data.get("premium", {})
-
-            # Check if premium is active and not expired
             is_premium = premium_data.get("is_premium", False)
             expiry_date = premium_data.get("expiry_date")
 
@@ -76,11 +73,11 @@ async def check_user_premium(user_id):
     except Exception as e:
         logger.error(f"Error checking premium status: {e}")
         return False
-logging.basicConfig(level=logging.INFO)
 
 active_sequences = {}
 message_ids = {}
 renaming_operations = {}
+
 def detect_quality(file_name):
     quality_order = {"360p": 0, "480p": 1, "720p": 2, "1080p": 3, "1440p": 4, "2160p": 5, "4k": 6}
     match = re.search(r"(360p|480p|720p|1080p|1440p|2160p|4k)\b", file_name, re.IGNORECASE)
@@ -120,8 +117,6 @@ async def detect_duration(file_path):
 def extract_episode_number(filename):
     if not filename:
         return None
-
-    print(f"DEBUG: Extracting episode from: '{filename}')")
 
     quality_and_year_indicators = [
         r'\d{2,4}[pP]',
@@ -174,21 +169,17 @@ def extract_episode_number(filename):
                         if episode_num in [360, 480, 720, 1080, 1440, 2160, 2020, 2021, 2022, 2023, 2024, 2025]:
                             if re.search(r'\b' + str(episode_num) + r'(?:p|K|HD|WEB|BLURAY|X264|X265|HEVC|Multi|Dual)\b', filename, re.IGNORECASE) or \
                                 re.search(r'\b(?:19|20)\d{2}\b', filename, re.IGNORECASE) and len(str(episode_num)) == 4:
-                                print(f"DEBUG: Skipping {episode_num} as it is a common quality/year number.")
                                 continue
 
-                        print(f"DEBUG: Episode Pattern {i+1} found episode: {episode_num}")
                         return episode_num
                 except ValueError:
                     continue
 
-    print(f"DEBUG: No episode number found in: '{filename}'")
     return None
+
 def extract_season_number(filename):
     if not filename:
         return None
-
-    print(f"DEBUG: Extracting season from: '{filename}')")
 
     quality_and_year_indicators = [
         r'\d{2,4}[pP]',
@@ -209,26 +200,16 @@ def extract_season_number(filename):
     ]
     quality_pattern_for_exclusion = r'(?:' + '|'.join([f'(?:[\\s._-]*{ind})' for ind in quality_and_year_indicators]) + r')'
 
-
     patterns = [
         re.compile(r'S(\d+)[._-]?E\d+', re.IGNORECASE),
-
         re.compile(r'(?:Season|SEASON|season)[\s._-]*(\d+)', re.IGNORECASE),
-
         re.compile(r'\bS(\d+)\b(?!E\d|' + quality_pattern_for_exclusion + r')', re.IGNORECASE),
-
         re.compile(r'[\[\(]S(\d+)[\]\)]', re.IGNORECASE),
-
         re.compile(r'[._-]S(\d+)(?:[._-]|$)', re.IGNORECASE),
-
         re.compile(r'(?:season|SEASON|Season)[\s._-]*(\d+)', re.IGNORECASE),
-
         re.compile(r'(?:^|[\s._-])(?:season|SEASON|Season)[\s._-]*(\d+)(?:[\s._-]|$)', re.IGNORECASE),
-
         re.compile(r'[\[\(](?:season|SEASON|Season)[\s._-]*(\d+)[\]\)]', re.IGNORECASE),
-
         re.compile(r'(?:season|SEASON|Season)[._\s-]+(\d+)', re.IGNORECASE),
-
         re.compile(r'(?:^season|season$)[\s._-]*(\d+)', re.IGNORECASE),
     ]
 
@@ -238,13 +219,12 @@ def extract_season_number(filename):
             try:
                 season_num = int(match.group(1))
                 if 1 <= season_num <= 99:
-                    print(f"DEBUG: Season Pattern {i+1} found season: {season_num}")
                     return season_num
             except ValueError:
                 continue
 
-    print(f"DEBUG: No season number found in: '{filename}'")
     return None
+
 def extract_audio_info(filename):
     """Extract audio information from filename, including languages and 'dual'/'multi'."""
     audio_keywords = {
@@ -276,7 +256,6 @@ def extract_audio_info(filename):
     if re.search(r'\bDual(?:audio)?\b', filename, re.IGNORECASE):
         detected_audio.append("Dual")
 
-
     priority_keywords = ['Hindi', 'English', 'Telugu', 'Tamil', 'Eng', 'Sub', 'Eng sub', 'Dub', 'Eng dub', 'Jap']
     for keyword in priority_keywords:
         if audio_keywords[keyword].search(filename):
@@ -294,6 +273,7 @@ def extract_audio_info(filename):
         return ' '.join(detected_audio)
 
     return None
+
 def extract_quality(filename):
     """Extract video quality from filename."""
     patterns = [
@@ -491,7 +471,7 @@ async def process_single_file_rename(client, user_id, message, target_chat_id=No
                     await convert_to_mkv(file_path, metadata_path, user_id)
                     file_path = metadata_path
                 except Exception as e:
-                    await msg.edit(f"❌ Eʀʀᴏʀ Dᴜʀɪɴɢ ᴄᴏɴᴠᴇʀᴛɪɴɢ ᴛᴏ ᴍᴋᴠ... {str(e)}")
+                    await msg.edit(f"❌ EʀʀᴏR Dᴜʀɪɴɢ ᴄᴏɴᴠᴇʀᴛɪɴɢ ᴛᴏ ᴍᴋᴠ... {str(e)}")
                     return
 
             duration = 0
@@ -671,265 +651,18 @@ async def auto_rename_files(client, message):
         return
 
     await process_single_file_rename(client, user_id, message)
-@app.on_message(filters.private & filters.text & ~filters.regex(r"^[/\.!&#%$]"))
-async def handle_link_download(client, message):
-    user_id = message.from_user.id
-    url_match = re.search(r'(https?://[^\s]+)', message.text)
-    if not url_match:
-        return
-
-    url = url_match.group(1)
-
-    if user_id in marge_sessions:
-        marge_sessions[user_id].append({"type": "link", "url": url})
-        current_count = len(marge_sessions[user_id])
-        await message.reply_text(f"Link added to merge queue. Total items: {current_count}. Send /done to merge.")
-        return
-
-    from Deng_Enxi.Plugins.zip import zip_sessions
-    if user_id in zip_sessions:
-        zip_sessions[user_id].append({"type": "link", "url": url})
-        current_count = len(zip_sessions[user_id])
-        await message.reply_text(f"Link added to zip queue. Total items: {current_count}. Send /done to create archive.")
-        return
-
-    from Deng_Enxi.Plugins.extract import extract_sessions
-    if user_id in extract_sessions:
-        extract_sessions[user_id].append({"type": "link", "url": url})
-        current_count = len(extract_sessions[user_id])
-        await message.reply_text(f"Link added to extract queue. Total items: {current_count}. Send /done to extract.")
-        return
-
-    async with Semaphore:
-        msg = None
-        download_path = None
-        metadata_path = None
-        output_path = None
-        ph_path = None
-
-        try:
-            msg = await message.reply_text("Wᴇᴡ... Iᴀm ᴅᴏᴡɴʟᴏᴀᴅɪɴɢ ʏᴏᴜʀ ʟɪɴᴋ...!!")
-            await message.reply_chat_action(ChatAction.PLAYING)
-
-            user_folder = str(user_id)
-            temp_dir = os.path.join("downloads", user_folder)
-
-            download_path = await download_http_file(
-                url=url,
-                dest_dir=temp_dir,
-                progress=progress_for_pyrogram,
-                progress_args=("Dᴏᴡɴʟᴏᴀᴅ sᴛᴀʀᴛᴇᴅ ᴅᴜᴅᴇ...!!", msg, time.time())
-            )
-
-            file_name = os.path.basename(download_path)
-            file_size = os.path.getsize(download_path)
-
-            format_template = await rexbots.get_format_template(user_id)
-            media_preference = await rexbots.get_media_preference(user_id)
-
-            if media_preference:
-                media_type = media_preference
-            else:
-                if file_name.endswith((".mp4", ".mkv", ".avi", ".webm")):
-                    media_type = "document"
-                elif file_name.endswith((".mp3", ".flac", ".wav", ".ogg")):
-                    media_type = "audio"
-                else:
-                    media_type = "video"
-
-            if format_template:
-                episode_number = extract_episode_number(file_name)
-                season_number = extract_season_number(file_name)
-                audio_info_extracted = extract_audio_info(file_name)
-                quality_extracted = extract_quality(file_name)
-
-                season_value_formatted = str(season_number).zfill(2) if season_number is not None else "01"
-                episode_value_formatted = str(episode_number).zfill(2) if episode_number is not None else "01"
-
-                template = re.sub(r'S(?:Season|season|SEASON)(\d+)', f'S{season_value_formatted}', format_template, flags=re.IGNORECASE)
-
-                season_replacements = [
-                    (re.compile(r'\{season\}', re.IGNORECASE), season_value_formatted),
-                    (re.compile(r'\{Season\}', re.IGNORECASE), season_value_formatted),
-                    (re.compile(r'\{SEASON\}', re.IGNORECASE), season_value_formatted),
-                    (re.compile(r'\bseason\b', re.IGNORECASE), season_value_formatted),
-                    (re.compile(r'\bSeason\b', re.IGNORECASE), season_value_formatted),
-                    (re.compile(r'\bSEASON\b', re.IGNORECASE), season_value_formatted),
-                    (re.compile(r'Season[\s._-]*\d*', re.IGNORECASE), season_value_formatted),
-                    (re.compile(r'season[\s._-]*\d*', re.IGNORECASE), season_value_formatted),
-                    (re.compile(r'SEASON[\s._-]*\d*', re.IGNORECASE), season_value_formatted),
-                ]
-
-                for pattern, replacement in season_replacements:
-                    template = pattern.sub(replacement, template)
-
-                template = re.sub(r'EP(?:Episode|episode|EPISODE)', f'EP{episode_value_formatted}', template, flags=re.IGNORECASE)
-
-                episode_patterns = [
-                    re.compile(r'\{episode\}', re.IGNORECASE),
-                    re.compile(r'\bEpisode\b', re.IGNORECASE),
-                    re.compile(r'\bEP\b', re.IGNORECASE)
-                ]
-
-                for pattern in episode_patterns:
-                    template = pattern.sub(episode_value_formatted, template)
-
-                audio_replacement = audio_info_extracted if audio_info_extracted else ""
-                for pattern in [re.compile(r'\{audio\}', re.IGNORECASE), re.compile(r'\bAudio\b', re.IGNORECASE)]:
-                    template = pattern.sub(audio_replacement, template)
-
-                quality_replacement = quality_extracted if quality_extracted else ""
-                for pattern in [re.compile(r'\{quality\}', re.IGNORECASE), re.compile(r'\bQuality\b', re.IGNORECASE)]:
-                    template = pattern.sub(quality_replacement, template)
-
-                template = re.sub(r'\[\s*\]', '', template)
-                template = re.sub(r'\(\s*\)', '', template)
-                template = re.sub(r'\{\s*\}', '', template)
-
-                _, file_extension = os.path.splitext(file_name)
-                if file_extension.lower() in ['.mp4', '.m4v']:
-                    final_extension = ".mkv"
-                else:
-                    final_extension = file_extension or ".mkv"
-
-                if not final_extension.startswith('.'):
-                    final_extension = '.' + final_extension
-
-                new_file_name = f"{template}{final_extension}"
-                renamed_path = os.path.join(temp_dir, new_file_name)
-                if download_path != renamed_path:
-                    os.rename(download_path, renamed_path)
-                    download_path = renamed_path
-                    file_name = new_file_name
-            else:
-                new_file_name = file_name
-
-            metadata_path = os.path.join("metadata", user_folder, new_file_name)
-            os.makedirs(os.path.dirname(metadata_path), exist_ok=True)
-
-            file_path = download_path
-            _, file_extension = os.path.splitext(file_name)
-
-            if file_extension.lower() in ['.mp4', '.m4v']:
-                await msg.edit("MP4! Dᴇᴛᴇᴄᴛᴇᴅ. Cᴏɴᴠᴇʀᴛɪɴɢ ᴛᴏ MKV...")
-                try:
-                    await convert_to_mkv(file_path, metadata_path, user_id)
-                    file_path = metadata_path
-                except Exception as e:
-                    logger.error(f"Error converting to MKV: {e}")
-
-            duration = 0
-            if media_type in ["video", "audio"] or file_name.endswith((".mp4", ".mkv", ".avi", ".webm", ".mp3", ".flac", ".wav", ".ogg")):
-                try:
-                    duration = await detect_duration(file_path)
-                except Exception as e:
-                    logger.error(f"Failed to detect duration: {e}")
-
-            human_readable_duration = convert(duration) if duration > 0 else "N/A"
-
-            if file_extension.lower() not in ['.mp4', '.m4v']:
-                try:
-                    await add_metadata(file_path, metadata_path, user_id)
-                    if os.path.exists(metadata_path):
-                        file_path = metadata_path
-                except Exception as e:
-                    logger.error(f"Failed to add metadata: {e}")
-
-            await msg.edit("Wᴇᴡ... Iᴀm Uᴘʟᴏᴀᴅɪɴɢ ʏᴏᴜʀ ғɪʟᴇ...!!")
-
-            c_caption = await rexbots.get_caption(message.chat.id)
-            if c_caption:
-                caption = c_caption.format(
-                    filename=new_file_name,
-                    filesize=humanbytes(file_size),
-                    duration=human_readable_duration
-                )
-            else:
-                caption = f"**{new_file_name}**"
-
-            c_thumb = await rexbots.get_thumbnail(message.chat.id)
-            ph_path = None
-            if c_thumb:
-                ph_path = await client.download_media(c_thumb)
-            if ph_path:
-                try:
-                    img = Image.open(ph_path).convert("RGB")
-                    img.save(ph_path, "JPEG")
-                except Exception:
-                    ph_path = None
-
-            common_upload_params = {
-                'chat_id': message.chat.id,
-                'caption': caption,
-                'thumb': ph_path,
-                'progress': progress_for_pyrogram,
-                'progress_args': ("Uᴘʟᴏᴀᴅ sᴛᴀʀᴛᴇᴅ ᴅᴜᴅᴇ...!!", msg, time.time())
-            }
-
-            upload_dest = await rexbots.get_upload_dest(message.chat.id)
-            curr_size = os.path.getsize(file_path)
-
-            if upload_dest == "Gofile" or curr_size > 4 * 1024 * 1024 * 1024:
-                from Deng_Enxi.Functions.gofile import upload_to_gofile
-                download_url = await upload_to_gofile(file_path, msg, time.time())
-                await client.send_message(
-                    chat_id=message.chat.id,
-                    text=f"File successfully uploaded to Gofile:\n{download_url}\n\n**Caption:** {caption}"
-                )
-            else:
-                from Deng_Enxi.Functions.splitter import split_file_if_needed
-                parts = await split_file_if_needed(file_path)
-                is_split = len(parts) > 1
-
-                for part_idx, part_path in enumerate(parts, 1):
-                    part_params = dict(common_upload_params)
-                    if is_split:
-                        part_params['caption'] = f"{caption}\n\n**Part {part_idx}/{len(parts)}**"
-                    if media_type == "document" or is_split:
-                        await client.send_document(document=part_path, **part_params)
-                    elif media_type == "video":
-                        if duration > 0:
-                            part_params['duration'] = int(duration)
-                        await client.send_video(video=part_path, **part_params)
-                    elif media_type == "audio":
-                        if duration > 0:
-                            part_params['duration'] = int(duration)
-                        await client.send_audio(audio=part_path, **part_params)
-
-                    if is_split and part_path != file_path and os.path.exists(part_path):
-                        try:
-                            os.remove(part_path)
-                        except Exception:
-                            pass
-
-            await msg.delete()
-
-        except Exception as e:
-            if msg:
-                await msg.edit(f"❌ Eʀʀᴏʀ ᴅᴜʀɪɴɢ ʟɪɴᴋ ᴅᴏᴡɴʟᴏᴀᴅ: {str(e)}")
-        finally:
-            for path in [download_path, metadata_path, output_path, ph_path]:
-                if path and os.path.exists(path):
-                    try:
-                        os.remove(path)
-                    except Exception:
-                        pass
 
 @app.on_message(filters.command("showformat") & filters.private)
 async def show_format_cmd(client, message: Message):
     """Shows the user their currently set auto-rename format."""
     user_id = message.from_user.id
 
-    # 1. Fetch the format template from the database
-    # This calls the same function used in your auto_rename_files handler
     try:
         format_template = await rexbots.get_format_template(user_id)
     except Exception as e:
-        # Handle potential database errors (optional but recommended)
         await message.reply_text(f"❌ Eʀʀᴏʀ ғᴇᴛᴄʜɪɴɢ ғᴏʀᴍᴀᴛ: {e}")
         return
 
-    # 2. Check if a format was found
     if format_template:
         response_text = (
             f"✨ Yᴏᴜʀ ᴄᴜʀʀᴇɴᴛ Aᴜᴛᴏ Rᴇɴᴀᴍᴇ Fᴏʀᴍᴀᴛ ɪs:\n\n"
@@ -942,8 +675,8 @@ async def show_format_cmd(client, message: Message):
             "Pʟᴇᴀꜱᴇ ꜱᴇᴛ ᴏɴᴇ ᴜꜱɪɴɢ /autorename."
         )
 
-    # 3. Send the response
     await message.reply_text(response_text)
+
 @app.on_message(filters.command(["end_sequence", "e_rename"]) & filters.private)
 async def end_sequence(client, message: Message):
     user_id = message.from_user.id
@@ -1122,4 +855,3 @@ async def convert_to_mkv(input_path, output_path, user_id):
     if process.returncode != 0:
         error_msg = stderr.decode().strip()
         raise RuntimeError(f"MKV conversion failed: {error_msg}")
-logger = logging.getLogger(__name__)

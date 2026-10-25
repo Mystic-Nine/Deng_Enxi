@@ -1,5 +1,4 @@
 import os
-import re
 import shutil
 import time
 import asyncio
@@ -7,50 +6,26 @@ from pyrogram import filters, Client
 from pyrogram.types import Message
 from Deng_Enxi import app
 from config import config
-from Deng_Enxi.Functions.downloader import download_http_file
 from Deng_Enxi.Functions.auto_rename_utils import progress_for_pyrogram
 
 async def resolve_video_and_subtitle(client: Client, message: Message):
     """
     Extracts video and subtitle sources from the message or replied message.
-    Supports Telegram media, command text URLs, and replied text URLs.
-    Returns (video_source_type, video_val, sub_source_type, sub_val)
-    where source_type is 'media' or 'url'.
+    Returns (video_media_msg, subtitle_media_msg)
     """
-    args = message.text.split()[1:] if message.text else []
-
-    # Check if URLs were passed in command args
-    urls_in_args = [arg for arg in args if re.match(r'^https?://[^\s]+$', arg)]
-
     video_source = None
     sub_source = None
 
     reply = message.reply_to_message
 
-    # Priority 1: Reply contains video, and message args contains subtitle file/url
     if reply:
         reply_media = reply.video or reply.document or reply.animation
         if reply_media:
-            video_source = ("media", reply)
-        elif reply.text:
-            url_match = re.search(r'(https?://[^\s]+)', reply.text)
-            if url_match:
-                video_source = ("url", url_match.group(1))
+            video_source = reply
 
-    # Determine subtitle source
-    # Check if command text has URL or if current message has subtitle document
     curr_media = message.document or message.audio
     if curr_media:
-        sub_source = ("media", message)
-    elif urls_in_args:
-        # If video_source is already set from reply, the first URL in args is subtitle
-        if video_source:
-            sub_source = ("url", urls_in_args[0])
-        else:
-            # First URL is video, second URL (if exists) is subtitle
-            video_source = ("url", urls_in_args[0])
-            if len(urls_in_args) > 1:
-                sub_source = ("url", urls_in_args[1])
+        sub_source = message
 
     return video_source, sub_source
 
@@ -58,18 +33,16 @@ async def resolve_video_and_subtitle(client: Client, message: Message):
 @app.on_message(filters.command(["hsub"], prefixes=config.COMMAND_PREFIXES))
 async def hard_sub_cmd(client: Client, message: Message):
     """
-    /hsub: Hard sub a video with a subtitle file or URL.
+    /hsub: Hard sub a video with a subtitle file.
     Usage:
-      1. Reply to a video/file or video URL message, and send `/hsub` with subtitle document attached or subtitle URL.
-      2. Send `/hsub <video_url> <subtitle_url>`.
+      Reply to a video/file message, and send `/hsub` with subtitle document attached.
     """
-    video_source, sub_source = await resolve_video_and_subtitle(client, message)
+    video_msg, sub_msg = await resolve_video_and_subtitle(client, message)
 
-    if not video_source or not sub_source:
+    if not video_msg or not sub_msg:
         return await message.reply_text(
             "**Usage for /hsub (Hard Sub):**\n\n"
-            "1. Reply to a video or video URL, then send `/hsub` with a subtitle file attached or subtitle URL.\n"
-            "2. Direct command: `/hsub <video_url> <subtitle_url>`"
+            "Reply to a video message, then send `/hsub` with a subtitle file attached."
         )
 
     msg = await message.reply_text("Downloading video and subtitle files...")
@@ -82,40 +55,20 @@ async def hard_sub_cmd(client: Client, message: Message):
 
     try:
         c_time = time.time()
-        # Download Video
-        if video_source[0] == "media":
-            video_path = await client.download_media(
-                video_source[1],
-                file_name=os.path.join(temp_dir, "input_video"),
-                progress=progress_for_pyrogram,
-                progress_args=("Downloading Video", msg, c_time, "HardSub")
-            )
-        else:
-            video_path = await download_http_file(
-                video_source[1],
-                dest_dir=temp_dir,
-                custom_filename="input_video.mp4",
-                progress=progress_for_pyrogram,
-                progress_args=("Downloading Video", msg, c_time, "HardSub")
-            )
+        video_path = await client.download_media(
+            video_msg,
+            file_name=os.path.join(temp_dir, "input_video"),
+            progress=progress_for_pyrogram,
+            progress_args=("Downloading Video", msg, c_time, "HardSub")
+        )
 
-        # Download Subtitle
         s_time = time.time()
-        if sub_source[0] == "media":
-            sub_path = await client.download_media(
-                sub_source[1],
-                file_name=os.path.join(temp_dir, "input_sub"),
-                progress=progress_for_pyrogram,
-                progress_args=("Downloading Subtitle", msg, s_time, "HardSub")
-            )
-        else:
-            sub_path = await download_http_file(
-                sub_source[1],
-                dest_dir=temp_dir,
-                custom_filename="input_sub.srt",
-                progress=progress_for_pyrogram,
-                progress_args=("Downloading Subtitle", msg, s_time, "HardSub")
-            )
+        sub_path = await client.download_media(
+            sub_msg,
+            file_name=os.path.join(temp_dir, "input_sub"),
+            progress=progress_for_pyrogram,
+            progress_args=("Downloading Subtitle", msg, s_time, "HardSub")
+        )
 
         if not video_path or not os.path.exists(video_path):
             return await msg.edit_text("Failed to download input video.")
@@ -126,7 +79,6 @@ async def hard_sub_cmd(client: Client, message: Message):
 
         output_path = os.path.join(temp_dir, f"hardsub_{message.from_user.id}.mp4")
 
-        # Escape path for ffmpeg subtitles filter
         escaped_sub_path = sub_path.replace("\\", "/").replace(":", "\\:").replace("'", "\\'")
 
         cmd = [
@@ -192,18 +144,16 @@ async def hard_sub_cmd(client: Client, message: Message):
 @app.on_message(filters.command(["ssub"], prefixes=config.COMMAND_PREFIXES))
 async def soft_sub_cmd(client: Client, message: Message):
     """
-    /ssub: Soft sub a video with a subtitle file or URL.
+    /ssub: Soft sub a video with a subtitle file.
     Usage:
-      1. Reply to a video/file or video URL message, and send `/ssub` with subtitle document attached or subtitle URL.
-      2. Send `/ssub <video_url> <subtitle_url>`.
+      Reply to a video/file message, and send `/ssub` with subtitle document attached.
     """
-    video_source, sub_source = await resolve_video_and_subtitle(client, message)
+    video_msg, sub_msg = await resolve_video_and_subtitle(client, message)
 
-    if not video_source or not sub_source:
+    if not video_msg or not sub_msg:
         return await message.reply_text(
             "**Usage for /ssub (Soft Sub):**\n\n"
-            "1. Reply to a video or video URL, then send `/ssub` with a subtitle file attached or subtitle URL.\n"
-            "2. Direct command: `/ssub <video_url> <subtitle_url>`"
+            "Reply to a video message, then send `/ssub` with a subtitle file attached."
         )
 
     msg = await message.reply_text("Downloading video and subtitle files...")
@@ -216,40 +166,20 @@ async def soft_sub_cmd(client: Client, message: Message):
 
     try:
         c_time = time.time()
-        # Download Video
-        if video_source[0] == "media":
-            video_path = await client.download_media(
-                video_source[1],
-                file_name=os.path.join(temp_dir, "input_video"),
-                progress=progress_for_pyrogram,
-                progress_args=("Downloading Video", msg, c_time, "SoftSub")
-            )
-        else:
-            video_path = await download_http_file(
-                video_source[1],
-                dest_dir=temp_dir,
-                custom_filename="input_video.mkv",
-                progress=progress_for_pyrogram,
-                progress_args=("Downloading Video", msg, c_time, "SoftSub")
-            )
+        video_path = await client.download_media(
+            video_msg,
+            file_name=os.path.join(temp_dir, "input_video"),
+            progress=progress_for_pyrogram,
+            progress_args=("Downloading Video", msg, c_time, "SoftSub")
+        )
 
-        # Download Subtitle
         s_time = time.time()
-        if sub_source[0] == "media":
-            sub_path = await client.download_media(
-                sub_source[1],
-                file_name=os.path.join(temp_dir, "input_sub"),
-                progress=progress_for_pyrogram,
-                progress_args=("Downloading Subtitle", msg, s_time, "SoftSub")
-            )
-        else:
-            sub_path = await download_http_file(
-                sub_source[1],
-                dest_dir=temp_dir,
-                custom_filename="input_sub.srt",
-                progress=progress_for_pyrogram,
-                progress_args=("Downloading Subtitle", msg, s_time, "SoftSub")
-            )
+        sub_path = await client.download_media(
+            sub_msg,
+            file_name=os.path.join(temp_dir, "input_sub"),
+            progress=progress_for_pyrogram,
+            progress_args=("Downloading Subtitle", msg, s_time, "SoftSub")
+        )
 
         if not video_path or not os.path.exists(video_path):
             return await msg.edit_text("Failed to download input video.")
@@ -317,6 +247,6 @@ async def soft_sub_cmd(client: Client, message: Message):
 __module__ = "Subtitles"
 __help__ = """**Subtitle Commands**
 
-- `/hsub`: Hard sub a video with a subtitle file or URL (reply to a video and send subtitle file/URL).
-- `/ssub`: Soft sub a video with a subtitle file or URL (reply to a video and send subtitle file/URL).
+- `/hsub`: Hard sub a video with a subtitle file (reply to a video and send subtitle file).
+- `/ssub`: Soft sub a video with a subtitle file (reply to a video and send subtitle file).
 """

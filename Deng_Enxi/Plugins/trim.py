@@ -2,7 +2,6 @@ from pyrogram import Client, filters
 from pyrogram.types import Message
 from Deng_Enxi import app
 from config import Config
-from Deng_Enxi.Functions.downloader import download_http_file
 from Deng_Enxi.Functions.auto_rename_utils import progress_for_pyrogram
 import os
 import time
@@ -13,36 +12,22 @@ import re
 async def trim_video(client: Client, message: Message):
     args = message.text.split()[1:] if message.text else []
 
-    url = None
     media_msg = None
 
-    # Check for URL in command args or reply
-    time_args = []
-    for arg in args:
-        if re.match(r'^https?://[^\s]+$', arg):
-            url = arg
-        else:
-            time_args.append(arg)
-
-    if not url and message.reply_to_message:
+    if message.reply_to_message:
         reply = message.reply_to_message
         if reply.video or reply.document or reply.animation:
             media_msg = reply
-        elif reply.text:
-            url_match = re.search(r'(https?://[^\s]+)', reply.text)
-            if url_match:
-                url = url_match.group(1)
 
-    if not media_msg and not url:
-        return await message.reply_text("Please reply to a video/link or provide a video link with /trim [start_time] [end_time].\nFormat: HH:MM:SS or seconds.")
+    if not media_msg:
+        return await message.reply_text("Please reply to a video message with /trim [start_time] [end_time].\nFormat: HH:MM:SS or seconds.")
 
-    if len(time_args) != 2:
-        return await message.reply_text("Usage: /trim [start_time] [end_time] or /trim [url] [start_time] [end_time]\nExample: /trim 00:00:10 00:00:20 or /trim 10 20")
+    if len(args) != 2:
+        return await message.reply_text("Usage: Reply to a video with /trim [start_time] [end_time]\nExample: /trim 00:00:10 00:00:20 or /trim 10 20")
 
-    start_time_str = time_args[0]
-    end_time_str = time_args[1]
+    start_time_str = args[0]
+    end_time_str = args[1]
 
-    # Simple validation for time format (could be more robust)
     if not (re.match(r"^\d{2}:\d{2}:\d{2}$", start_time_str) or start_time_str.isdigit()):
          return await message.reply_text("Invalid start time format. Use HH:MM:SS or seconds.")
     if not (re.match(r"^\d{2}:\d{2}:\d{2}$", end_time_str) or end_time_str.isdigit()):
@@ -54,19 +39,10 @@ async def trim_video(client: Client, message: Message):
 
     try:
         c_time = time.time()
-        if media_msg:
-            file_path = await media_msg.download(
-                progress=progress_for_pyrogram,
-                progress_args=("Downloading", sts, c_time, "Trim")
-            )
-        elif url:
-            temp_dir = os.path.join("downloads", str(message.from_user.id))
-            file_path = await download_http_file(
-                url,
-                dest_dir=temp_dir,
-                progress=progress_for_pyrogram,
-                progress_args=("Downloading", sts, c_time, "Trim")
-            )
+        file_path = await media_msg.download(
+            progress=progress_for_pyrogram,
+            progress_args=("Downloading", sts, c_time, "Trim")
+        )
 
         if not file_path or not os.path.exists(file_path):
             return await sts.edit_text("Failed to download video.")

@@ -1,5 +1,4 @@
 import os
-import re
 import time
 import zipfile
 import shutil
@@ -8,7 +7,6 @@ from pyrogram import filters, Client
 from pyrogram.types import Message
 from Deng_Enxi import app
 from config import config
-from Deng_Enxi.Functions.downloader import download_http_file
 from Deng_Enxi.Functions.auto_rename_utils import progress_for_pyrogram
 from Deng_Enxi.Functions.splitter import split_file_if_needed
 
@@ -20,28 +18,13 @@ async def unzip_cmd(client: Client, message: Message):
     reply = message.reply_to_message
 
     target_zip = None
-    target_type = None
 
-    if reply:
-        if reply.document:
-            target_zip = reply
-            target_type = "media"
-        elif reply.text:
-            url_match = re.search(r'(https?://[^\s]+)', reply.text)
-            if url_match:
-                target_zip = url_match.group(1)
-                target_type = "link"
-    else:
-        args = message.text.split(maxsplit=1) if message.text else []
-        if len(args) > 1:
-            url_match = re.search(r'(https?://[^\s]+)', args[1])
-            if url_match:
-                target_zip = url_match.group(1)
-                target_type = "link"
+    if reply and reply.document:
+        target_zip = reply
 
     if not target_zip:
         return await message.reply_text(
-            "Please reply to a `.zip` file or send an HTTP zip link with `/unzip <URL>` or reply `/unzip` to a zip link."
+            "Please reply to a `.zip` file with `/unzip` to extract and upload all contents."
         )
 
     msg = await message.reply_text("Downloading zip archive...")
@@ -54,19 +37,11 @@ async def unzip_cmd(client: Client, message: Message):
     try:
         start_time = time.time()
 
-        if target_type == "media":
-            zip_file_path = await target_zip.download(
-                file_name=os.path.join(work_dir, "archive.zip"),
-                progress=progress_for_pyrogram,
-                progress_args=("Downloading Zip", msg, start_time)
-            )
-        elif target_type == "link":
-            zip_file_path = await download_http_file(
-                url=target_zip,
-                dest_dir=work_dir,
-                progress=progress_for_pyrogram,
-                progress_args=("Downloading Zip Link", msg, start_time)
-            )
+        zip_file_path = await target_zip.download(
+            file_name=os.path.join(work_dir, "archive.zip"),
+            progress=progress_for_pyrogram,
+            progress_args=("Downloading Zip", msg, start_time)
+        )
 
         if not zip_file_path or not os.path.exists(zip_file_path):
             return await msg.edit_text("Failed to download zip archive.")
@@ -79,7 +54,6 @@ async def unzip_cmd(client: Client, message: Message):
         except zipfile.BadZipFile:
             return await msg.edit_text("Invalid or corrupted zip archive.")
 
-        # List all extracted files recursively
         extracted_files = []
         for root, _, files in os.walk(extract_dir):
             for file in files:
@@ -94,7 +68,6 @@ async def unzip_cmd(client: Client, message: Message):
         for idx, file_path in enumerate(extracted_files, 1):
             file_size = os.path.getsize(file_path)
 
-            # Check if file needs splitting (> 2 GB)
             parts = await split_file_if_needed(file_path)
             is_split = len(parts) > 1
 
@@ -139,5 +112,5 @@ async def unzip_cmd(client: Client, message: Message):
 __module__ = "Unzip"
 __help__ = """**Unzip Command**
 
-- `/unzip`: Reply to a zip file or link (or send `/unzip <URL>`) to extract and upload all contents. Files >2 GB will be automatically split.
+- `/unzip`: Reply to a zip file to extract and upload all contents.
 """
