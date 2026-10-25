@@ -1,12 +1,9 @@
 import os
-import re
 import json
 import asyncio
 import logging
 import shutil
 import time
-import aiohttp
-import aiofiles
 from pyrogram import filters, Client
 from pyrogram.types import Message, InlineKeyboardMarkup, InlineKeyboardButton, CallbackQuery
 from Deng_Enxi import app
@@ -22,7 +19,7 @@ CHUNK_5MB = 5 * 1024 * 1024  # 5 MB in bytes
 
 
 async def download_5mb_chunk(item, temp_dir, user_id):
-    """Downloads first 5MB of a Telegram media or HTTP link for ffprobe stream inspection."""
+    """Downloads first 5MB of a Telegram media for ffprobe stream inspection."""
     os.makedirs(temp_dir, exist_ok=True)
     item_type = item.get("type")
 
@@ -42,21 +39,6 @@ async def download_5mb_chunk(item, temp_dir, user_id):
             return chunk_file_path
         else:
             raise Exception("Failed to download Telegram media file.")
-
-    elif item_type == "link":
-        url = item["url"]
-        chunk_file_path = os.path.join(temp_dir, f"extract_5mb_link_{user_id}.tmp")
-        headers = {"Range": f"bytes=0-{CHUNK_5MB - 1}"}
-
-        async with aiohttp.ClientSession() as session:
-            async with session.get(url, headers=headers) as resp:
-                if resp.status in (200, 206):
-                    async with aiofiles.open(chunk_file_path, "wb") as f:
-                        async for chunk in resp.content.iter_chunked(1024 * 64):
-                            await f.write(chunk)
-                else:
-                    raise Exception(f"Failed to fetch HTTP link chunk. Status: {resp.status}")
-        return chunk_file_path
 
     raise Exception("Invalid item type for extraction.")
 
@@ -152,7 +134,7 @@ def build_extract_buttons(user_id, item_id, categorized_streams):
 
 
 async def extract_stream_from_item(item, stream_index, output_path, msg=None):
-    """Extracts a specific stream from a full file or link using ffmpeg."""
+    """Extracts a specific stream from a file using ffmpeg."""
     ffmpeg = shutil.which("ffmpeg")
     if not ffmpeg:
         raise Exception("ffmpeg not found on system.")
@@ -173,8 +155,6 @@ async def extract_stream_from_item(item, stream_index, output_path, msg=None):
             else:
                 temp_download = await media_msg.download()
             input_source = temp_download
-        elif item_type == "link":
-            input_source = item["url"]
         else:
             raise Exception("Unsupported item for extraction.")
 
@@ -223,18 +203,9 @@ async def extract_cmd(client: Client, message: Message):
             )
             return
 
-        if reply.text:
-            url_match = re.search(r'(https?://[^\s]+)', reply.text)
-            if url_match:
-                extract_sessions[user_id].append({"type": "link", "url": url_match.group(1)})
-                await message.reply_text(
-                    f"Link added to extract queue. Total items in queue: {len(extract_sessions[user_id])}. Send /done to start downloading 5MB chunk and extracting streams."
-                )
-                return
-
     await message.reply_text(
         f"Extract mode activated! Total items in queue: {len(extract_sessions[user_id])}.\n\n"
-        "Send files or HTTP links to add them to your queue. Once finished, send /done to download 5MB chunk and view video, audio, and subtitle streams."
+        "Send files to add them to your queue. Once finished, send /done to download 5MB chunk and view video, audio, and subtitle streams."
     )
 
 
@@ -290,6 +261,6 @@ async def extract_stream_callback(client: Client, callback_query: CallbackQuery)
 __module__ = "Extract"
 __help__ = """**Extract Commands**
 
-- `/extract`: Activate extract mode or reply to a file/link to add it to the extract queue.
-- `/done`: Download 5MB chunk of queued items, inspect streams (video, audio, subtitles), and show extraction buttons.
+- `/extract`: Activate extract mode or reply to a file to add it to the extract queue.
+- `/done`: Inspect streams (video, audio, subtitles) of queued files and show extraction buttons.
 """

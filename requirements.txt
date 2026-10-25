@@ -2,7 +2,6 @@ pyrofork
 uvloop
 motor
 cachetools
-telethon
 requests
 pytz
 pillow
@@ -13,5 +12,4 @@ tgcrypto
 apscheduler
 moviepy
 psutil
-PyPDF2
 aiohttp

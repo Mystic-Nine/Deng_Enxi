@@ -1,5 +1,6 @@
 import os
 import zipfile
+import shutil
 import asyncio
 from pyrogram import filters, Client
 from pyrogram.types import Message
@@ -38,7 +39,6 @@ async def run_ffmpeg_concat(files, output_path, user_id):
 
 async def process_merge(client, message, user_id):
     from Deng_Enxi.Functions.auto_rename_utils import marge_progress_for_pyrogram
-    from Deng_Enxi.Functions.downloader import download_http_file
     import time
     from Deng_Enxi.Database.rename_db import rename_db
     from Deng_Enxi.Database.metadata_db import metadata_db
@@ -77,28 +77,8 @@ async def process_merge(client, message, user_id):
                     )
                     downloaded_files.append(file_path)
 
-                elif item_type == "link":
-                    url = item["url"]
-                    temp_dir = os.path.join("downloads", str(user_id))
-                    file_path = await download_http_file(
-                        url=url,
-                        dest_dir=temp_dir,
-                        progress=marge_progress_for_pyrogram,
-                        progress_args=("Downloading", msg, start_time, idx, total_files)
-                    )
-                    downloaded_files.append(file_path)
-
             elif isinstance(item, str):
-                if item.startswith("http://") or item.startswith("https://"):
-                    temp_dir = os.path.join("downloads", str(user_id))
-                    file_path = await download_http_file(
-                        url=item,
-                        dest_dir=temp_dir,
-                        progress=marge_progress_for_pyrogram,
-                        progress_args=("Downloading", msg, start_time, idx, total_files)
-                    )
-                    downloaded_files.append(file_path)
-                else:
+                if os.path.exists(item):
                     downloaded_files.append(item)
 
         if not downloaded_files:
@@ -110,20 +90,10 @@ async def process_merge(client, message, user_id):
             pass
 
         files = downloaded_files
-        is_pdf = all(f.lower().endswith(".pdf") for f in files)
         is_image = all(f.lower().endswith((".png", ".jpg", ".jpeg", ".webp")) for f in files)
         is_media = all(f.lower().endswith((".mp4", ".mkv", ".avi", ".webm", ".mp3", ".wav", ".flac", ".ogg")) for f in files)
 
-        if is_pdf:
-            from PyPDF2 import PdfMerger
-            merger = PdfMerger()
-            for file in files:
-                merger.append(file)
-            output_path = f"merged_{user_id}.pdf"
-            merger.write(output_path)
-            merger.close()
-
-        elif is_image:
+        if is_image:
             from PIL import Image
             output_path = f"merged_{user_id}.pdf"
             images = [Image.open(f).convert("RGB") for f in files]
@@ -134,9 +104,9 @@ async def process_merge(client, message, user_id):
             await run_ffmpeg_concat(files, output_path, user_id)
             media_type = "video" if output_path.endswith((".mp4", ".mkv", ".avi", ".webm")) else "audio"
         else:
-            raise Exception("Unsupported file combination for merging. Ensure all files are of similar type (PDFs, Images, or Media).")
+            raise Exception("Unsupported file combination for merging. Ensure all files are of similar type (Images or Media).")
 
-        if is_pdf or is_image:
+        if is_image:
             media_type = "document"
 
         # Upload Logic
@@ -204,7 +174,6 @@ async def process_merge(client, message, user_id):
 
 async def process_zip(client, message, user_id):
     from Deng_Enxi.Functions.auto_rename_utils import progress_for_pyrogram
-    from Deng_Enxi.Functions.downloader import download_http_file
     import time
     from Deng_Enxi.Database.rename_db import rename_db
     rexbots = rename_db
@@ -240,30 +209,9 @@ async def process_zip(client, message, user_id):
                     )
                     downloaded_files.append(file_path)
 
-                elif item_type == "link":
-                    url = item["url"]
-                    temp_dir = os.path.join("downloads", str(user_id))
-                    file_path = await download_http_file(
-                        url=url,
-                        dest_dir=temp_dir,
-                        progress=progress_for_pyrogram,
-                        progress_args=("Downloading", msg, start_time, "Achieve", idx, total_files)
-                    )
-                    downloaded_files.append(file_path)
-
             elif isinstance(item, str):
-                if item.startswith("http://") or item.startswith("https://"):
-                    temp_dir = os.path.join("downloads", str(user_id))
-                    file_path = await download_http_file(
-                        url=item,
-                        dest_dir=temp_dir,
-                        progress=progress_for_pyrogram,
-                        progress_args=("Downloading", msg, start_time, "Achieve", idx, total_files)
-                    )
-                    downloaded_files.append(file_path)
-                else:
-                    if os.path.exists(item):
-                        downloaded_files.append(item)
+                if os.path.exists(item):
+                    downloaded_files.append(item)
 
         if not downloaded_files:
             raise Exception("No files were successfully downloaded for zipping.")
@@ -408,5 +356,5 @@ async def done_cmd(client: Client, message: Message):
 __module__ = "Done"
 __help__ = """**Done Command**
 
-- `/done`: Process the queued files for merging or zipping.
+- `/done`: Process the queued files for merging, zipping, or extracting.
 """

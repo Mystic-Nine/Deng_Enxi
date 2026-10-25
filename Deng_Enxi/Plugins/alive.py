@@ -5,7 +5,6 @@ from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton , Message
 from config import config  
 from Deng_Enxi import app , start_time , start_time_str
 import pyrogram
-import telethon
 import motor
 import platform
 
@@ -53,14 +52,12 @@ async def alive_command(client : Client , message : Message):
 async def callback_query_handler(client: Client, callback_query):
     if callback_query.data == "version_info":
         pyrogram_version = pyrogram.__version__
-        telethon_version = telethon.__version__
         motor_version = motor.version
         python_version = platform.python_version()
 
         version_info = (
             f"⚡ Bot Version: {config.BOT_VERSION}\n"
             f"📦 Pyrogram Version: {pyrogram_version}\n"
-            f"📦 Telethon Version: {telethon_version}\n"
             f"📦 Motor Version: {motor_version}\n"
             f"🐍 Python Version: {python_version}"
         )
