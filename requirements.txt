@@ -13,9 +13,5 @@ tgcrypto
 apscheduler
 moviepy
 psutil
-httpx==0.27.2
 PyPDF2
-asyncio
-playwright
-wzgram
 aiohttp
