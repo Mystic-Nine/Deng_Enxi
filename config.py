@@ -32,13 +32,4 @@ class config:
     FFCODE_480 = os.environ.get("FFCODE_480", 'ffmpeg -i {} -preset superfast -c:v libx264 -crf 27 -vf "scale=854:480:force_original_aspect_ratio=decrease,pad=854:480:(ow-iw)/2:(oh-ih)/2" -c:a aac -b:a 64k -map 0:v? -map 0:a? -progress {} {} -y')
     FFCODE_360 = os.environ.get("FFCODE_360", 'ffmpeg -i {} -preset superfast -c:v libx264 -crf 28 -vf "scale=640:360:force_original_aspect_ratio=decrease,pad=640:360:(ow-iw)/2:(oh-ih)/2" -c:a aac -b:a 48k -map 0:v? -map 0:a? -progress {} {} -y')
 
-    # Donate
-    DONATE_BTC_ADDRESS = ""
-    DONATE_USDT_TRC20_ADDRESS = ""
-    DONATE_ETH_ADDRESS = ""
-    DONATE_BNB_BEP20_ADDRESS = ""
-    DONATE_OTHER_METHODS = "Contact the owner directly for other payment methods (PayPal, bKash, Nagad, etc)."
-    ARQ_API_KEY = "RLWCED-WZASYO-AWOLTB-ITBWTP-ARQ"
-    ARQ_API_URL = "arq.hamker.dev"
-
 Config = config
