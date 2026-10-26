@@ -5,7 +5,7 @@ import asyncio
 from pyrogram import filters, Client, idle
 from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup, CallbackQuery, Message
 from pyrogram.errors.exceptions.bad_request_400 import MessageNotModified
-from Deng_Enxi import app, log, telebot, scheduler
+from Deng_Enxi import app, log, scheduler
 from config import config
 from Deng_Enxi.Database.user_db import add_user
 from Deng_Enxi.Functions.on_start import edit_restart_message, clear_downloads_folder
@@ -253,9 +253,8 @@ if __name__ == "__main__":
 
         async def main():
             await app.start()
-            await telebot.start(bot_token=config.BOT_TOKEN)
 
-            # Start scheduler before other services? Let's just start it.
+            # Start scheduler before other services
             scheduler.start()
             log.info("Async components initialized.")
 
@@ -264,7 +263,7 @@ if __name__ == "__main__":
 
             # Initialize services that might need the client to be running
             initialize_services()
-            edit_restart_message()
+            await edit_restart_message()
             clear_downloads_folder()
 
             log.info("Bot started. Press Ctrl+C to stop.")

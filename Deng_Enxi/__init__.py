@@ -34,8 +34,6 @@ log = logging.getLogger(__name__)
 import asyncio
 import uvloop
 uvloop.install()
-import asyncio
-asyncio.set_event_loop(asyncio.new_event_loop())
 
 class App(Client):
     def __init__(self):

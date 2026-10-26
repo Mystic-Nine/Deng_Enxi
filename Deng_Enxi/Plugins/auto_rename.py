@@ -4,14 +4,17 @@ from pyrogram.enums import ChatAction, ChatMemberStatus
 from pyrogram.errors import UserNotParticipant
 from datetime import datetime, timedelta
 from Deng_Enxi.Database.rename_db import rename_db
-from Deng_Enxi.Database.metadata_db import metadata_db
 rexbots = rename_db
 import logging
 from functools import wraps
 from config import Config
 from Deng_Enxi import app
 import asyncio
+
+logger = logging.getLogger(__name__)
+ADMIN_URL = getattr(Config, "SUPPORT_CHAT_LINK", "https://t.me/Rare_Bots_Support")
 chat_data_cache = {}
+
 def check_ban(func):
     @wraps(func)
     async def wrapper(client, message, *args, **kwargs):
@@ -205,4 +208,3 @@ __help__ = """**Auto Rename Commands**
 - `/autorename`: Auto rename your files.
 - `/metadata`: Commands to turn on off metadata.
 """
-logger = logging.getLogger(__name__)

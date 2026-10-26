@@ -16,4 +16,6 @@ def initialize_services():
         },
         timeout=Timeout(20),
     )
-    arq = ARQ(config.ARQ_API_URL, config.ARQ_API_KEY, state)
+    arq_url = getattr(config, "ARQ_API_URL", "https://arq.hamker.dev")
+    arq_key = getattr(config, "ARQ_API_KEY", "")
+    arq = ARQ(arq_url, arq_key, state)

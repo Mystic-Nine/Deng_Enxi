@@ -3,16 +3,12 @@ import pytz
 import logging
 from config import Config
 from datetime import timedelta, datetime, date, timezone
-from Deng_Enxi.Functions.auto_rename_utils import send_log
-
-
 class Seishiro:
 
     def __init__(self, uri, database_name):
         try:
             self._client = motor.motor_asyncio.AsyncIOMotorClient(uri)
-            self._client.server_info()
-            logging.info('Successfully connected to MongoDB')
+            logging.info('Successfully initialized MongoDB client')
         except Exception as e:
             logging.error(f'Failed to connect to MongoDB: {e}')
             raise e

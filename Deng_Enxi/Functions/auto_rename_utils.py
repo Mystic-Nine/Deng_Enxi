@@ -1,7 +1,7 @@
 import math, time
 from datetime import datetime
 from pytz import timezone
-from config import *
+from config import config
 from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 
@@ -132,12 +132,13 @@ def convert(seconds):
     return "%d:%02d:%02d" % (hour, minutes, seconds)
 
 async def send_log(b, u):
-    if Config.LOG_CHANNEL is not None:
+    log_channel = getattr(config, "LOG_CHANNEL", None)
+    if log_channel is not None:
         curr = datetime.now(timezone("Asia/Kolkata"))
         date = curr.strftime('%d %B, %Y')
         time = curr.strftime('%I:%M:%S %p')
         await b.send_message(
-            Config.LOG_CHANNEL,
+            log_channel,
             f"**--Nᴇᴡ Uꜱᴇʀ Sᴛᴀʀᴛᴇᴅ Tʜᴇ Bᴏᴛ--**\n\nUꜱᴇʀ: {u.mention}\nIᴅ: `{u.id}`\nUɴ: @{u.username}\n\nDᴀᴛᴇ: {date}\nTɪᴍᴇ: {time}\n\nBy: {b.mention}"
         )
 
@@ -174,8 +175,9 @@ async def get_seconds(time_string):
             value += ts[index]
             index += 1
 
-        # FIX: Lowercase and strip trailing 's' to handle plurals (days -> day)
-        unit = ts[index:].lstrip().lower().rstrip('s')
+        unit = ts[index:].lstrip().lower()
+        if len(unit) > 1 and unit.endswith('s'):
+            unit = unit[:-1]
 
         if value:
             value = int(value)

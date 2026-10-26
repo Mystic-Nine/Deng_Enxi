@@ -23,14 +23,14 @@ def clear_restart_data():
     if os.path.exists(RESTART_DATA_FILE):
         os.remove(RESTART_DATA_FILE)
 
-def edit_restart_message():
+async def edit_restart_message():
     """Edit the restart message after a successful restart."""
     restart_data = load_restart_data()
     if restart_data:
         try:
             chat_id = restart_data["chat_id"]
             message_id = restart_data["message_id"]
-            app.edit_message_text(
+            await app.edit_message_text(
                 chat_id=chat_id,
                 message_id=message_id,
                 text="**𝖱𝖾𝗌𝗍𝖺𝗋𝗍𝖾𝖽 𝖲𝗎𝖼𝖼𝖾𝗌𝖿𝗎𝗅𝗅𝗒!** ✅"

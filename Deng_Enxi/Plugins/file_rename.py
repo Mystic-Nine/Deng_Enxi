@@ -30,6 +30,7 @@ chat_data_cache = {}
 thread_pool = ThreadPoolExecutor(max_workers=4)
 
 logger = logging.getLogger(__name__)
+ADMIN_URL = getattr(Config, "SUPPORT_CHAT_LINK", "https://t.me/Rare_Bots_Support")
 
 # ========== Decorators ==========
 
