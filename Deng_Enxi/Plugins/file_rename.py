@@ -6,14 +6,10 @@ import shutil
 import asyncio
 import logging
 import uuid
-import pytz
 from datetime import datetime
 from PIL import Image
-from pyrogram import Client, filters
+from pyrogram import filters
 from pyrogram.types import Message, InlineKeyboardButton, InlineKeyboardMarkup
-from pyrogram.enums import ChatAction, ChatMemberStatus
-from pyrogram.errors import UserNotParticipant
-from datetime import datetime, timedelta
 from concurrent.futures import ThreadPoolExecutor
 from Deng_Enxi.Functions.auto_rename_utils import progress_for_pyrogram, humanbytes, convert
 from Deng_Enxi.Plugins.marge import user_sessions as marge_sessions
@@ -23,7 +19,6 @@ rexbots = rename_db
 from config import Config
 from Deng_Enxi import app
 from functools import wraps
-from os import makedirs
 
 Semaphore = asyncio.Semaphore(3)
 chat_data_cache = {}
@@ -39,8 +34,9 @@ def check_ban(func):
         user_id = message.from_user.id
         user = await rexbots.col.find_one({"_id": user_id})
         if user and user.get("ban_status", {}).get("is_banned", False):
+            support_link = getattr(Config, "SUPPORT_CHAT_LINK", "https://t.me/Rare_Bots_Support")
             keyboard = InlineKeyboardMarkup(
-                [[InlineKeyboardButton("Cᴏɴᴛᴀᴄᴛ ʜᴇʀᴇ...!!", url=ADMIN_URL)]]
+                [[InlineKeyboardButton("Cᴏɴᴛᴀᴄᴛ ʜᴇʀᴇ...!!", url=support_link)]]
             )
             return await message.reply_text(
                 "Wᴛғ ʏᴏᴜ ᴀʀᴇ ʙᴀɴɴᴇᴅ ғʀᴏᴍ ᴜsɪɴɢ ᴍᴇ ʙʏ ᴏᴜʀ ᴀᴅᴍɪɴ/ᴏᴡɴᴇʀ . Iғ ʏᴏᴜ ᴛʜɪɴᴋs ɪᴛ's ᴍɪsᴛᴀᴋᴇ ᴄʟɪᴄᴋ ᴏɴ ᴄᴏɴᴛᴀᴄᴛ ʜᴇʀᴇ...!!",
@@ -323,9 +319,9 @@ async def process_single_file_rename(client, user_id, message, target_chat_id=No
 
             if not format_template and not custom_file_name:
                 if status_msg:
-                    await status_msg.edit("Pʟᴇᴀsᴇ Sᴇᴛ Aɴ Aᴜᴛᴏ Rᴇɴᴀᴍᴇ Fᴏʀᴍᴀᴛ Fɪʀsᴛ Usɪɴɢ /format")
+                    await status_msg.edit("Pʟᴇᴀsᴇ Sᴇᴛ Aɴ Aᴜᴛᴏ Rᴇɴᴀᴍᴇ FᴏRᴍᴀᴛ Fɪʀsᴛ Usɪɴɢ /format")
                 else:
-                    await client.send_message(target_chat_id, "Pʟᴇᴀsᴇ Sᴇᴛ Aɴ Aᴜᴛᴏ Rᴇɴᴀᴍᴇ Fᴏʀᴍᴀᴛ Fɪʀsᴛ Usɪɴɢ /format")
+                    await client.send_message(target_chat_id, "Pʟᴇᴀsᴇ Sᴇᴛ Aɴ Aᴜᴛᴏ Rᴇɴᴀᴍᴇ FᴏRᴍᴀᴛ Fɪʀsᴛ Usɪɴɢ /format")
                 return
 
             if message.document:
@@ -386,7 +382,7 @@ async def process_single_file_rename(client, user_id, message, target_chat_id=No
             season_value_formatted = str(season_number).zfill(2) if season_number is not None else "01"
             episode_value_formatted = str(episode_number).zfill(2) if episode_number is not None else "01"
 
-            template = re.sub(r'S(?:Season|season|SEASON)(\d+)', f'S{season_value_formatted}', format_template, flags=re.IGNORECASE)
+            template = re.sub(r'S(?:Season|season|SEASON)(\d+)', f'S{season_value_formatted}', format_template, flags=re.IGNORECASE) if format_template else ""
 
             season_replacements = [
                 (re.compile(r'\{season\}', re.IGNORECASE), season_value_formatted),
@@ -578,8 +574,10 @@ async def process_single_file_rename(client, user_id, message, target_chat_id=No
                         except Exception:
                             pass
 
-            if Config.DUMP:
+            dump_channel = getattr(Config, "DUMP_CHANNEL", None)
+            if dump_channel:
                 try:
+                    import pytz
                     ist = pytz.timezone('Asia/Kolkata')
                     current_time = datetime.now(ist).strftime("%Y-%m-%d %H:%M:%S IST")
                     first_name = user.first_name if user else "N/A"
@@ -588,17 +586,16 @@ async def process_single_file_rename(client, user_id, message, target_chat_id=No
                     premium_status = '🗸' if has_premium_accesss else '✘'
 
                     dump_caption = (
-                        f"» Usᴇʀ Dᴇᴛᴀɪʟs «\n"
+                        f"» UsᴇR DᴇTᴀIʟS «\n"
                         f"ID: {user_id}\n"
-                        f"Nᴀᴍᴇ: {first_name}\n"
-                        f"Usᴇʀɴᴀᴍᴇ: {username}\n"
-                        f"Pʀᴇᴍɪᴜᴍ: {premium_status}\n"
-                        f"Tɪᴍᴇ: {current_time}\n"
-                        f"Oʀɪɢɪɴᴀʟ Fɪʟᴇɴᴀᴍᴇ: {file_name}\n"
-                        f"Rᴇɴᴀᴍᴇᴅ Fɪʟᴇɴᴀᴍᴇ: {new_file_name}"
+                        f"NᴀMᴇ: {first_name}\n"
+                        f"UsᴇRɴAᴍE: {username}\n"
+                        f"PʀEᴍIᴜM: {premium_status}\n"
+                        f"TɪMᴇ: {current_time}\n"
+                        f"OʀIɢIɴAʟ FɪLᴇɴAᴍE: {file_name}\n"
+                        f"RᴇNᴀMᴇD FɪLᴇɴAᴍE: {new_file_name}"
                     )
 
-                    dump_channel = Config.DUMP_CHANNEL
                     if sent_message:
                         if media_type == "document" and sent_message.document:
                             await client.send_document(chat_id=dump_channel, document=sent_message.document.file_id, thumb=ph_path, caption=dump_caption)
@@ -614,7 +611,7 @@ async def process_single_file_rename(client, user_id, message, target_chat_id=No
         except Exception as e:
             if msg:
                 try:
-                    await msg.edit(f"❌ Eʀʀᴏʀ ᴅᴜʀɪɴɢ ʀᴇɴᴀᴍɪɴɢ: {str(e)}")
+                    await msg.edit(f"❌ EʀʀᴏR ᴅᴜʀɪɴɢ ʀᴇɴᴀᴍɪɴɢ: {str(e)}")
                 except Exception:
                     pass
             raise e
@@ -660,7 +657,7 @@ async def show_format_cmd(client, message: Message):
     try:
         format_template = await rexbots.get_format_template(user_id)
     except Exception as e:
-        await message.reply_text(f"❌ Eʀʀᴏʀ ғᴇᴛᴄʜɪɴɢ ғᴏʀᴍᴀᴛ: {e}")
+        await message.reply_text(f"❌ EʀʀᴏR ғᴇᴛᴄʜɪɴɢ ғᴏʀᴍᴀᴛ: {e}")
         return
 
     if format_template:

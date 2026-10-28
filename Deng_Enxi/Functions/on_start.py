@@ -2,7 +2,6 @@ import os
 import json
 import shutil
 from Deng_Enxi import app
-from config import config
 
 RESTART_DATA_FILE = "restart_data.json"
 

@@ -3,7 +3,6 @@ from pyrogram.types import Message, InlineKeyboardMarkup, InlineKeyboardButton, 
 from Deng_Enxi import app
 from config import Config
 from Deng_Enxi.Database.rename_db import rename_db
-from Deng_Enxi.Database.metadata_db import metadata_db
 rexbots = rename_db
 
 @app.on_message(filters.command(["set_destination"], prefixes=Config.COMMAND_PREFIXES))

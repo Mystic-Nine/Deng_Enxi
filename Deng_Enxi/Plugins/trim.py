@@ -62,7 +62,7 @@ async def trim_video(client: Client, message: Message):
         stdout, stderr = await process.communicate()
 
         if process.returncode != 0:
-            return await sts.edit_text(f"Trimming failed. Check time format.")
+            return await sts.edit_text("Trimming failed. Check time format.")
 
         await sts.edit_text("Uploading trimmed video...")
 

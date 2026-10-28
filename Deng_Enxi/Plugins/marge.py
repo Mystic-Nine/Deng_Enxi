@@ -1,4 +1,3 @@
-import os
 from pyrogram import filters, Client
 from pyrogram.types import Message
 from Deng_Enxi import app

@@ -1,4 +1,3 @@
-import requests
 from pyrogram import filters, Client, enums
 from pyrogram.types import Message, InlineKeyboardButton, InlineKeyboardMarkup, CallbackQuery
 from Deng_Enxi import app
