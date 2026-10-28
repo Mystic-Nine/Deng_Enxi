@@ -22,6 +22,10 @@ class config:
     COMMAND_PREFIXES = ["/" , "!" , "." , "#" , "$" , "%" , "&" , "?"] 
     CMD_STARTERS = "/.!&#%$"
 
+    # ARQ API
+    ARQ_API_URL = os.environ.get("ARQ_API_URL", "https://arq.hamker.dev")
+    ARQ_API_KEY = os.environ.get("ARQ_API_KEY", "")
+
     # Database
     MONGODB_URI = "mongodb+srv://lededo7799_db_user:sPOmYeKw5XWnFXVU@cluster0.qvm1prv.mongodb.net/?appName=Cluster0" # Use Local Hosted Or Atlas !!
     DATABASE_NAME = "Shizuka1"
