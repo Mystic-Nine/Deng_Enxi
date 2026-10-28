@@ -66,8 +66,6 @@ async def unzip_cmd(client: Client, message: Message):
         await msg.edit_text(f"Extracted {total_extracted} file(s). Uploading...")
 
         for idx, file_path in enumerate(extracted_files, 1):
-            file_size = os.path.getsize(file_path)
-
             parts = await split_file_if_needed(file_path)
             is_split = len(parts) > 1
 

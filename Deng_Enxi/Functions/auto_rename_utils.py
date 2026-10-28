@@ -1,7 +1,7 @@
 import math, time
 from datetime import datetime
 from pytz import timezone
-from config import *
+from config import config
 from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 
@@ -11,7 +11,6 @@ async def styled_progress_for_pyrogram(current, total, ud_type, message, start, 
     if round(diff % 5.00) == 0 or current == total:
         percentage = current * 100 / total if total else 0
         speed = current / diff if diff > 0 else 0
-        elapsed_time = round(diff) * 1000
         time_to_completion = round((total - current) / speed) * 1000 if speed > 0 else 0
 
         eta_formatted = TimeFormatter(milliseconds=time_to_completion) if time_to_completion > 0 else "0 s"
@@ -132,13 +131,14 @@ def convert(seconds):
     return "%d:%02d:%02d" % (hour, minutes, seconds)
 
 async def send_log(b, u):
-    if Config.LOG_CHANNEL is not None:
+    log_channel = getattr(config, "LOG_CHANNEL", None)
+    if log_channel is not None:
         curr = datetime.now(timezone("Asia/Kolkata"))
         date = curr.strftime('%d %B, %Y')
-        time = curr.strftime('%I:%M:%S %p')
+        time_str = curr.strftime('%I:%M:%S %p')
         await b.send_message(
-            Config.LOG_CHANNEL,
-            f"**--Nᴇᴡ Uꜱᴇʀ Sᴛᴀʀᴛᴇᴅ Tʜᴇ Bᴏᴛ--**\n\nUꜱᴇʀ: {u.mention}\nIᴅ: `{u.id}`\nUɴ: @{u.username}\n\nDᴀᴛᴇ: {date}\nTɪᴍᴇ: {time}\n\nBy: {b.mention}"
+            log_channel,
+            f"**--Nᴇᴡ Uꜱᴇʀ Sᴛᴀʀᴛᴇᴅ Tʜᴇ Bᴏᴛ--**\n\nUꜱᴇʀ: {u.mention}\nIᴅ: `{u.id}`\nUɴ: @{u.username}\n\nDᴀᴛᴇ: {date}\nTɪᴍᴇ: {time_str}\n\nBy: {b.mention}"
         )
 
 def get_readable_time(seconds: int) -> str:
@@ -167,26 +167,22 @@ def get_readable_time(seconds: int) -> str:
 async def get_seconds(time_string):
     def extract_value_and_unit(ts):
         value = ""
-        unit = ""
-
         index = 0
         while index < len(ts) and ts[index].isdigit():
             value += ts[index]
             index += 1
 
-        # FIX: Lowercase and strip trailing 's' to handle plurals (days -> day)
         unit = ts[index:].lstrip().lower().rstrip('s')
 
         if value:
             value = int(value)
         else:
-            return 0, "" # Return 0 if no value found
+            return 0, ""
 
         return value, unit
 
     value, unit = extract_value_and_unit(time_string)
 
-    # Use a dictionary for cleaner mapping of units to seconds
     unit_to_seconds = {
         's': 1, 'sec': 1, 'second': 1,
         'min': 60, 'minute': 60,
@@ -201,5 +197,4 @@ async def get_seconds(time_string):
     if seconds_per_unit > 0:
         return value * seconds_per_unit
     else:
-        # Returns 0 if the unit is invalid
         return 0

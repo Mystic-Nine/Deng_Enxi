@@ -1,25 +1,25 @@
-from pyrogram import Client, filters
-from pyrogram.types import Message, InlineKeyboardButton, InlineKeyboardMarkup, CallbackQuery
-from pyrogram.enums import ChatAction, ChatMemberStatus
-from pyrogram.errors import UserNotParticipant
-from datetime import datetime, timedelta
+from pyrogram import filters
+from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from Deng_Enxi.Database.rename_db import rename_db
-from Deng_Enxi.Database.metadata_db import metadata_db
 rexbots = rename_db
 import logging
 from functools import wraps
 from config import Config
 from Deng_Enxi import app
-import asyncio
+import re
+
 chat_data_cache = {}
+logger = logging.getLogger(__name__)
+
 def check_ban(func):
     @wraps(func)
     async def wrapper(client, message, *args, **kwargs):
         user_id = message.from_user.id
         user = await rexbots.col.find_one({"_id": user_id})
         if user and user.get("ban_status", {}).get("is_banned", False):
+            support_link = getattr(Config, "SUPPORT_CHAT_LINK", "https://t.me/Rare_Bots_Support")
             keyboard = InlineKeyboardMarkup(
-                [[InlineKeyboardButton("Cᴏɴᴛᴀᴄᴛ ʜᴇʀᴇ...!!", url=ADMIN_URL)]]
+                [[InlineKeyboardButton("Cᴏɴᴛᴀᴄᴛ ʜᴇʀᴇ...!!", url=support_link)]]
             )
             return await message.reply_text(
                 "Wᴛғ ʏᴏᴜ ᴀʀᴇ ʙᴀɴɴᴇᴅ ғʀᴏᴍ ᴜsɪɴɢ ᴍᴇ ʙʏ ᴏᴜʀ ᴀᴅᴍɪɴ/ᴏᴡɴᴇʀ . Iғ ʏᴏᴜ ᴛʜɪɴᴋs ɪᴛ's ᴍɪsᴛᴀᴋᴇ ᴄʟɪᴄᴋ ᴏɴ **ᴄᴏɴᴛᴀᴄᴛ ʜᴇʀᴇ...!!**",
@@ -27,7 +27,6 @@ def check_ban(func):
             )
         return await func(client, message, *args, **kwargs)
     return wrapper
-import re
 
 def parse_telegram_range_link(text):
     text = text.strip()
@@ -171,31 +170,24 @@ async def auto_rename_command(client, message):
 
 @app.on_message(filters.private & filters.command(["set_media", "setmedia"]))
 async def set_media_command(client, message):
-    # Define inline keyboard buttons for media type selection
     keyboard = InlineKeyboardMarkup([
         [InlineKeyboardButton("📄 Document", callback_data="setmedia_document")],
         [InlineKeyboardButton("🎥 Video", callback_data="setmedia_video")],
         [InlineKeyboardButton("🎵 Audio", callback_data="setmedia_audio")]
     ])
 
-    # Send a message with the inline buttons
     await message.reply_text(
         "**Please select the media type you want to set:**",
         reply_markup=keyboard
     )
+
 @app.on_callback_query(filters.regex("^setmedia_"))
 async def handle_media_selection(client, callback_query):
     user_id = callback_query.from_user.id
-    media_type = callback_query.data.split("_", 1)[1]  # Extract media type from callback data
+    media_type = callback_query.data.split("_", 1)[1]
 
-    # Save the preferred media type in the database
     await rexbots.set_media_preference(user_id, media_type)
 
-
-
-
-
-    # Acknowledge the callback and send confirmation
     await callback_query.answer(f"Media preference set to: {media_type} ✅")
     await callback_query.message.edit_text(f"**Media preference set to:** {media_type} ✅")
 
@@ -205,4 +197,3 @@ __help__ = """**Auto Rename Commands**
 - `/autorename`: Auto rename your files.
 - `/metadata`: Commands to turn on off metadata.
 """
-logger = logging.getLogger(__name__)

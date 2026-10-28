@@ -41,7 +41,6 @@ async def process_merge(client, message, user_id):
     from Deng_Enxi.Functions.auto_rename_utils import marge_progress_for_pyrogram
     import time
     from Deng_Enxi.Database.rename_db import rename_db
-    from Deng_Enxi.Database.metadata_db import metadata_db
     rexbots = rename_db
     from Deng_Enxi.Functions.gofile import upload_to_gofile
 

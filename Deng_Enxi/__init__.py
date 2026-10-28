@@ -1,12 +1,12 @@
 from pyrogram import Client
 from config import config
 import uvloop
-from cachetools import TTLCache
 import logging
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 import time 
 from datetime import datetime
 import pytz
+import asyncio
 
 start_time = time.time() 
 ist = pytz.timezone("Asia/Kolkata")
@@ -31,10 +31,7 @@ logging.getLogger("pyrogram").setLevel(logging.ERROR)
 
 log = logging.getLogger(__name__)
 
-import asyncio
-import uvloop
 uvloop.install()
-import asyncio
 asyncio.set_event_loop(asyncio.new_event_loop())
 
 class App(Client):
@@ -46,29 +43,6 @@ class App(Client):
             bot_token=config.BOT_TOKEN,
             workers=config.WORKERS,
             max_concurrent_transmissions=config.MAX_CONCURRENT_TRANSMISSIONS,
-)
+        )
 
 app = App()
-
-BACKUP_FILE_JSON = "last_backup.json"  
-
-WATCHER_GROUP = 17
-COMMON_CHAT_WATCHER_GROUP = 100
-GLOBAL_ACTION_WATCHER_GROUP = 1
-LOCK_GROUP = 2
-ANTI_FLOOD_GROUP = 3
-BLACKLIST_GROUP = 4
-IMPOSTER_GROUP = 5
-CHATBOT_GROUP = 7
-ANTICHANNEL_GROUP = 8
-AFK_RETURN_GROUP = 9
-AFK_REPLY_GROUP = 10
-LOG_GROUP = 11
-CHAT_MEMBER_LOG_GROUP = 12
-SERVICE_CLEANER_GROUP = 13
-KARMA_NEGATIVE_GROUP = 14
-KARMA_POSITIVE_GROUP = 15
-JOIN_UPDATE_GROUP = 16
-SUGGEST_MODE_GROUP = 18
-FAST_TYPING_GROUP = 19
-WORDSEEK_GROUP = 20
