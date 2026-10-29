@@ -7,6 +7,7 @@ from pyrogram.types import Message
 from Deng_Enxi import app
 from config import config
 from Deng_Enxi.Functions.auto_rename_utils import progress_for_pyrogram
+from Deng_Enxi.Functions.task_queue import task_queue
 
 async def resolve_video_and_subtitle(client: Client, message: Message):
     """
@@ -47,98 +48,102 @@ async def hard_sub_cmd(client: Client, message: Message):
 
     msg = await message.reply_text("Downloading video and subtitle files...")
 
-    video_path = None
-    sub_path = None
-    output_path = None
-    temp_dir = os.path.join("downloads", f"sub_{message.from_user.id}")
-    os.makedirs(temp_dir, exist_ok=True)
+    user_id = message.from_user.id if message.from_user else 0
+    user_name = message.from_user.first_name if message.from_user else "User"
 
-    try:
-        c_time = time.time()
-        video_path = await client.download_media(
-            video_msg,
-            file_name=os.path.join(temp_dir, "input_video"),
-            progress=progress_for_pyrogram,
-            progress_args=("Downloading Video", msg, c_time, "HardSub")
-        )
+    async with task_queue.run_task("Hard Subtitle", user_id, user_name, msg):
+        video_path = None
+        sub_path = None
+        output_path = None
+        temp_dir = os.path.join("downloads", f"sub_{message.from_user.id}")
+        os.makedirs(temp_dir, exist_ok=True)
 
-        s_time = time.time()
-        sub_path = await client.download_media(
-            sub_msg,
-            file_name=os.path.join(temp_dir, "input_sub"),
-            progress=progress_for_pyrogram,
-            progress_args=("Downloading Subtitle", msg, s_time, "HardSub")
-        )
+        try:
+            c_time = time.time()
+            video_path = await client.download_media(
+                video_msg,
+                file_name=os.path.join(temp_dir, "input_video"),
+                progress=progress_for_pyrogram,
+                progress_args=("Downloading Video", msg, c_time, "HardSub")
+            )
 
-        if not video_path or not os.path.exists(video_path):
-            return await msg.edit_text("Failed to download input video.")
-        if not sub_path or not os.path.exists(sub_path):
-            return await msg.edit_text("Failed to download subtitle file.")
+            s_time = time.time()
+            sub_path = await client.download_media(
+                sub_msg,
+                file_name=os.path.join(temp_dir, "input_sub"),
+                progress=progress_for_pyrogram,
+                progress_args=("Downloading Subtitle", msg, s_time, "HardSub")
+            )
 
-        await msg.edit_text("⏳ Burning hard subtitles into video... Please wait.")
+            if not video_path or not os.path.exists(video_path):
+                return await msg.edit_text("Failed to download input video.")
+            if not sub_path or not os.path.exists(sub_path):
+                return await msg.edit_text("Failed to download subtitle file.")
 
-        output_path = os.path.join(temp_dir, f"hardsub_{message.from_user.id}.mp4")
+            await msg.edit_text("⏳ Burning hard subtitles into video... Please wait.")
 
-        escaped_sub_path = sub_path.replace("\\", "/").replace(":", "\\:").replace("'", "\\'")
+            output_path = os.path.join(temp_dir, f"hardsub_{message.from_user.id}.mp4")
 
-        cmd = [
-            "ffmpeg", "-y",
-            "-i", video_path,
-            "-vf", f"subtitles='{escaped_sub_path}'",
-            "-c:a", "copy",
-            output_path
-        ]
+            escaped_sub_path = sub_path.replace("\\", "/").replace(":", "\\:").replace("'", "\\'")
 
-        process = await asyncio.create_subprocess_exec(
-            *cmd,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE
-        )
-        stdout, stderr = await process.communicate()
+            cmd = [
+                "ffmpeg", "-y",
+                "-i", video_path,
+                "-vf", f"subtitles='{escaped_sub_path}'",
+                "-c:a", "copy",
+                output_path
+            ]
 
-        if process.returncode != 0 or not os.path.exists(output_path):
-            raise Exception(f"FFmpeg error during hardsub: {stderr.decode()}")
+            process = await asyncio.create_subprocess_exec(
+                *cmd,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE
+            )
+            stdout, stderr = await process.communicate()
 
-        await msg.edit_text("Uploading hardsubbed video...")
-        u_time = time.time()
+            if process.returncode != 0 or not os.path.exists(output_path):
+                raise Exception(f"FFmpeg error during hardsub: {stderr.decode()}")
 
-        from Deng_Enxi.Functions.splitter import split_file_if_needed
-        parts = await split_file_if_needed(output_path)
-        is_split = len(parts) > 1
+            await msg.edit_text("Uploading hardsubbed video...")
+            u_time = time.time()
 
-        for part_idx, part_path in enumerate(parts, 1):
-            p_caption = f"Hardsubbed Video\n\n**Part {part_idx}/{len(parts)}**" if is_split else "Hardsubbed Video"
-            if is_split:
-                await message.reply_document(
-                    document=part_path,
-                    caption=p_caption,
-                    progress=progress_for_pyrogram,
-                    progress_args=("Uploading", msg, u_time, "HardSub")
-                )
-            else:
-                await message.reply_video(
-                    video=part_path,
-                    caption=p_caption,
-                    progress=progress_for_pyrogram,
-                    progress_args=("Uploading", msg, u_time, "HardSub")
-                )
+            from Deng_Enxi.Functions.splitter import split_file_if_needed
+            parts = await split_file_if_needed(output_path)
+            is_split = len(parts) > 1
 
-            if is_split and part_path != output_path and os.path.exists(part_path):
+            for part_idx, part_path in enumerate(parts, 1):
+                p_caption = f"Hardsubbed Video\n\n**Part {part_idx}/{len(parts)}**" if is_split else "Hardsubbed Video"
+                if is_split:
+                    await message.reply_document(
+                        document=part_path,
+                        caption=p_caption,
+                        progress=progress_for_pyrogram,
+                        progress_args=("Uploading", msg, u_time, "HardSub")
+                    )
+                else:
+                    await message.reply_video(
+                        video=part_path,
+                        caption=p_caption,
+                        progress=progress_for_pyrogram,
+                        progress_args=("Uploading", msg, u_time, "HardSub")
+                    )
+
+                if is_split and part_path != output_path and os.path.exists(part_path):
+                    try:
+                        os.remove(part_path)
+                    except Exception:
+                        pass
+            await msg.delete()
+
+        except Exception as e:
+            await msg.edit_text(f"Error: {e}")
+
+        finally:
+            if os.path.exists(temp_dir):
                 try:
-                    os.remove(part_path)
+                    shutil.rmtree(temp_dir)
                 except Exception:
                     pass
-        await msg.delete()
-
-    except Exception as e:
-        await msg.edit_text(f"Error: {e}")
-
-    finally:
-        if os.path.exists(temp_dir):
-            try:
-                shutil.rmtree(temp_dir)
-            except Exception:
-                pass
 
 
 @app.on_message(filters.command(["ssub"], prefixes=config.COMMAND_PREFIXES))
@@ -158,90 +163,94 @@ async def soft_sub_cmd(client: Client, message: Message):
 
     msg = await message.reply_text("Downloading video and subtitle files...")
 
-    video_path = None
-    sub_path = None
-    output_path = None
-    temp_dir = os.path.join("downloads", f"sub_{message.from_user.id}")
-    os.makedirs(temp_dir, exist_ok=True)
+    user_id = message.from_user.id if message.from_user else 0
+    user_name = message.from_user.first_name if message.from_user else "User"
 
-    try:
-        c_time = time.time()
-        video_path = await client.download_media(
-            video_msg,
-            file_name=os.path.join(temp_dir, "input_video"),
-            progress=progress_for_pyrogram,
-            progress_args=("Downloading Video", msg, c_time, "SoftSub")
-        )
+    async with task_queue.run_task("Soft Subtitle", user_id, user_name, msg):
+        video_path = None
+        sub_path = None
+        output_path = None
+        temp_dir = os.path.join("downloads", f"sub_{message.from_user.id}")
+        os.makedirs(temp_dir, exist_ok=True)
 
-        s_time = time.time()
-        sub_path = await client.download_media(
-            sub_msg,
-            file_name=os.path.join(temp_dir, "input_sub"),
-            progress=progress_for_pyrogram,
-            progress_args=("Downloading Subtitle", msg, s_time, "SoftSub")
-        )
-
-        if not video_path or not os.path.exists(video_path):
-            return await msg.edit_text("Failed to download input video.")
-        if not sub_path or not os.path.exists(sub_path):
-            return await msg.edit_text("Failed to download subtitle file.")
-
-        await msg.edit_text("⏳ Muxing soft subtitles into video... Please wait.")
-
-        output_path = os.path.join(temp_dir, f"softsub_{message.from_user.id}.mkv")
-
-        cmd = [
-            "ffmpeg", "-y",
-            "-i", video_path,
-            "-i", sub_path,
-            "-c", "copy",
-            "-map", "0",
-            "-map", "1:0",
-            output_path
-        ]
-
-        process = await asyncio.create_subprocess_exec(
-            *cmd,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE
-        )
-        stdout, stderr = await process.communicate()
-
-        if process.returncode != 0 or not os.path.exists(output_path):
-            raise Exception(f"FFmpeg error during softsub: {stderr.decode()}")
-
-        await msg.edit_text("Uploading softsubbed video...")
-        u_time = time.time()
-
-        from Deng_Enxi.Functions.splitter import split_file_if_needed
-        parts = await split_file_if_needed(output_path)
-        is_split = len(parts) > 1
-
-        for part_idx, part_path in enumerate(parts, 1):
-            p_caption = f"Softsubbed Video\n\n**Part {part_idx}/{len(parts)}**" if is_split else "Softsubbed Video"
-            await message.reply_document(
-                document=part_path,
-                caption=p_caption,
+        try:
+            c_time = time.time()
+            video_path = await client.download_media(
+                video_msg,
+                file_name=os.path.join(temp_dir, "input_video"),
                 progress=progress_for_pyrogram,
-                progress_args=("Uploading", msg, u_time, "SoftSub")
+                progress_args=("Downloading Video", msg, c_time, "SoftSub")
             )
 
-            if is_split and part_path != output_path and os.path.exists(part_path):
+            s_time = time.time()
+            sub_path = await client.download_media(
+                sub_msg,
+                file_name=os.path.join(temp_dir, "input_sub"),
+                progress=progress_for_pyrogram,
+                progress_args=("Downloading Subtitle", msg, s_time, "SoftSub")
+            )
+
+            if not video_path or not os.path.exists(video_path):
+                return await msg.edit_text("Failed to download input video.")
+            if not sub_path or not os.path.exists(sub_path):
+                return await msg.edit_text("Failed to download subtitle file.")
+
+            await msg.edit_text("⏳ Muxing soft subtitles into video... Please wait.")
+
+            output_path = os.path.join(temp_dir, f"softsub_{message.from_user.id}.mkv")
+
+            cmd = [
+                "ffmpeg", "-y",
+                "-i", video_path,
+                "-i", sub_path,
+                "-c", "copy",
+                "-map", "0",
+                "-map", "1:0",
+                output_path
+            ]
+
+            process = await asyncio.create_subprocess_exec(
+                *cmd,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE
+            )
+            stdout, stderr = await process.communicate()
+
+            if process.returncode != 0 or not os.path.exists(output_path):
+                raise Exception(f"FFmpeg error during softsub: {stderr.decode()}")
+
+            await msg.edit_text("Uploading softsubbed video...")
+            u_time = time.time()
+
+            from Deng_Enxi.Functions.splitter import split_file_if_needed
+            parts = await split_file_if_needed(output_path)
+            is_split = len(parts) > 1
+
+            for part_idx, part_path in enumerate(parts, 1):
+                p_caption = f"Softsubbed Video\n\n**Part {part_idx}/{len(parts)}**" if is_split else "Softsubbed Video"
+                await message.reply_document(
+                    document=part_path,
+                    caption=p_caption,
+                    progress=progress_for_pyrogram,
+                    progress_args=("Uploading", msg, u_time, "SoftSub")
+                )
+
+                if is_split and part_path != output_path and os.path.exists(part_path):
+                    try:
+                        os.remove(part_path)
+                    except Exception:
+                        pass
+            await msg.delete()
+
+        except Exception as e:
+            await msg.edit_text(f"Error: {e}")
+
+        finally:
+            if os.path.exists(temp_dir):
                 try:
-                    os.remove(part_path)
+                    shutil.rmtree(temp_dir)
                 except Exception:
                     pass
-        await msg.delete()
-
-    except Exception as e:
-        await msg.edit_text(f"Error: {e}")
-
-    finally:
-        if os.path.exists(temp_dir):
-            try:
-                shutil.rmtree(temp_dir)
-            except Exception:
-                pass
 
 
 __module__ = "Subtitles"

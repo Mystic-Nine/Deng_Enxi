@@ -9,6 +9,7 @@ from Deng_Enxi import app
 from config import config
 from Deng_Enxi.Functions.auto_rename_utils import progress_for_pyrogram
 from Deng_Enxi.Functions.splitter import split_file_if_needed
+from Deng_Enxi.Functions.task_queue import task_queue
 
 logger = logging.getLogger(__name__)
 
@@ -28,84 +29,87 @@ async def unzip_cmd(client: Client, message: Message):
         )
 
     msg = await message.reply_text("Downloading zip archive...")
-    work_dir = os.path.join("downloads", f"unzip_{user_id}_{message.id}")
-    extract_dir = os.path.join(work_dir, "extracted")
-    os.makedirs(extract_dir, exist_ok=True)
+    user_name = message.from_user.first_name if message.from_user else "User"
 
-    zip_file_path = None
+    async with task_queue.run_task("Unzip Archive", user_id, user_name, msg):
+        work_dir = os.path.join("downloads", f"unzip_{user_id}_{message.id}")
+        extract_dir = os.path.join(work_dir, "extracted")
+        os.makedirs(extract_dir, exist_ok=True)
 
-    try:
-        start_time = time.time()
-
-        zip_file_path = await target_zip.download(
-            file_name=os.path.join(work_dir, "archive.zip"),
-            progress=progress_for_pyrogram,
-            progress_args=("Downloading Zip", msg, start_time)
-        )
-
-        if not zip_file_path or not os.path.exists(zip_file_path):
-            return await msg.edit_text("Failed to download zip archive.")
-
-        await msg.edit_text("Extracting archive...")
+        zip_file_path = None
 
         try:
-            with zipfile.ZipFile(zip_file_path, 'r') as zip_ref:
-                zip_ref.extractall(extract_dir)
-        except zipfile.BadZipFile:
-            return await msg.edit_text("Invalid or corrupted zip archive.")
+            start_time = time.time()
 
-        extracted_files = []
-        for root, _, files in os.walk(extract_dir):
-            for file in files:
-                extracted_files.append(os.path.join(root, file))
+            zip_file_path = await target_zip.download(
+                file_name=os.path.join(work_dir, "archive.zip"),
+                progress=progress_for_pyrogram,
+                progress_args=("Downloading Zip", msg, start_time)
+            )
 
-        if not extracted_files:
-            return await msg.edit_text("The zip archive is empty.")
+            if not zip_file_path or not os.path.exists(zip_file_path):
+                return await msg.edit_text("Failed to download zip archive.")
 
-        total_extracted = len(extracted_files)
-        await msg.edit_text(f"Extracted {total_extracted} file(s). Uploading...")
+            await msg.edit_text("Extracting archive...")
 
-        for idx, file_path in enumerate(extracted_files, 1):
-            parts = await split_file_if_needed(file_path)
-            is_split = len(parts) > 1
-
-            for part_idx, part_path in enumerate(parts, 1):
-                part_size = os.path.getsize(part_path)
-                part_name = os.path.basename(part_path)
-
-                u_start = time.time()
-                if is_split:
-                    caption = f"**File:** `{os.path.basename(file_path)}`\n**Part:** {part_idx}/{len(parts)}\n**Size:** `{part_size}` bytes"
-                else:
-                    caption = f"**File:** `{part_name}`"
-
-                await message.reply_document(
-                    document=part_path,
-                    caption=caption,
-                    progress=progress_for_pyrogram,
-                    progress_args=("Uploading Extracted File", msg, u_start)
-                )
-
-                if is_split and part_path != file_path and os.path.exists(part_path):
-                    try:
-                        os.remove(part_path)
-                    except Exception:
-                        pass
-
-        await msg.edit_text("✅ Archive unzipped and all files uploaded successfully!")
-
-    except Exception as e:
-        logger.error(f"Error in unzip_cmd: {e}")
-        try:
-            await msg.edit_text(f"Error during unzip processing: {e}")
-        except Exception:
-            await message.reply_text(f"Error during unzip processing: {e}")
-    finally:
-        if os.path.exists(work_dir):
             try:
-                shutil.rmtree(work_dir)
+                with zipfile.ZipFile(zip_file_path, 'r') as zip_ref:
+                    zip_ref.extractall(extract_dir)
+            except zipfile.BadZipFile:
+                return await msg.edit_text("Invalid or corrupted zip archive.")
+
+            extracted_files = []
+            for root, _, files in os.walk(extract_dir):
+                for file in files:
+                    extracted_files.append(os.path.join(root, file))
+
+            if not extracted_files:
+                return await msg.edit_text("The zip archive is empty.")
+
+            total_extracted = len(extracted_files)
+            await msg.edit_text(f"Extracted {total_extracted} file(s). Uploading...")
+
+            for idx, file_path in enumerate(extracted_files, 1):
+                parts = await split_file_if_needed(file_path)
+                is_split = len(parts) > 1
+
+                for part_idx, part_path in enumerate(parts, 1):
+                    part_size = os.path.getsize(part_path)
+                    part_name = os.path.basename(part_path)
+
+                    u_start = time.time()
+                    if is_split:
+                        caption = f"**File:** `{os.path.basename(file_path)}`\n**Part:** {part_idx}/{len(parts)}\n**Size:** `{part_size}` bytes"
+                    else:
+                        caption = f"**File:** `{part_name}`"
+
+                    await message.reply_document(
+                        document=part_path,
+                        caption=caption,
+                        progress=progress_for_pyrogram,
+                        progress_args=("Uploading Extracted File", msg, u_start)
+                    )
+
+                    if is_split and part_path != file_path and os.path.exists(part_path):
+                        try:
+                            os.remove(part_path)
+                        except Exception:
+                            pass
+
+            await msg.edit_text("✅ Archive unzipped and all files uploaded successfully!")
+
+        except Exception as e:
+            logger.error(f"Error in unzip_cmd: {e}")
+            try:
+                await msg.edit_text(f"Error during unzip processing: {e}")
             except Exception:
-                pass
+                await message.reply_text(f"Error during unzip processing: {e}")
+        finally:
+            if os.path.exists(work_dir):
+                try:
+                    shutil.rmtree(work_dir)
+                except Exception:
+                    pass
 
 __module__ = "Unzip"
 __help__ = """**Unzip Command**

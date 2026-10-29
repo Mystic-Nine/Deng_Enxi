@@ -18,6 +18,7 @@ from Deng_Enxi.Database.metadata_db import metadata_db
 rexbots = rename_db
 from config import Config
 from Deng_Enxi import app
+from Deng_Enxi.Functions.task_queue import task_queue
 from functools import wraps
 
 Semaphore = asyncio.Semaphore(3)
@@ -450,163 +451,165 @@ async def process_single_file_rename(client, user_id, message, target_chat_id=No
             if not msg:
                 msg = await client.send_message(target_chat_id, "Wᴇᴡ... I ᴀᴍ ᴅᴏᴡɴʟᴏᴀᴅɪɴɢ ʏᴏᴜʀ ғɪʟᴇ...!!")
 
-            start_time = time.time()
-            try:
-                file_path = await client.download_media(
-                    message,
-                    file_name=download_path,
-                    progress=progress_for_pyrogram,
-                    progress_args=("Downloading", msg, start_time, mode, current_count, total_count)
-                )
-            except Exception as e:
-                await msg.edit(f"Dᴏᴡɴʟᴏᴀᴅ ғᴀɪʟᴇᴅ: {e}")
-                raise
-
-            if file_extension.lower() in ['.mp4', '.m4v']:
+            user_name = user.first_name if user else "User"
+            async with task_queue.run_task(f"{mode} ({new_file_name})", user_id, user_name, msg):
+                start_time = time.time()
                 try:
-                    await convert_to_mkv(file_path, metadata_path, user_id)
-                    file_path = metadata_path
-                except Exception as e:
-                    await msg.edit(f"❌ EʀʀᴏR Dᴜʀɪɴɢ ᴄᴏɴᴠᴇʀᴛɪɴɢ ᴛᴏ ᴍᴋᴠ... {str(e)}")
-                    return
-
-            duration = 0
-            if media_type in ["video", "audio"] or file_name.endswith((".mp4", ".mkv", ".avi", ".webm", ".mp3", ".flac", ".wav", ".ogg")):
-                try:
-                    duration = await detect_duration(file_path)
-                except Exception as e:
-                    logger.error(f"Failed to detect duration: {e}")
-                    duration = 0
-            human_readable_duration = convert(duration) if duration > 0 else "N/A"
-
-            if not file_extension.lower() in ['.mp4', '.m4v']:
-                try:
-                    await add_metadata(file_path, metadata_path, user_id)
-                    if os.path.exists(metadata_path):
-                        file_path = metadata_path
-                except Exception as e:
-                    logger.error(f"Failed to add metadata: {e}")
-
-            try:
-                await rexbots.col.update_one(
-                    {"_id": user_id},
-                    {
-                        "$inc": {"rename_count": 1},
-                        "$set": {
-                            "last_activity_timestamp": datetime.now()
-                        }
-                    }
-                )
-            except Exception as e:
-                logger.error(f"Failed to update database: {e}")
-
-            c_caption = await rexbots.get_caption(target_chat_id)
-            if c_caption:
-                caption = c_caption.format(
-                    filename=new_file_name,
-                    filesize=humanbytes(file_size),
-                    duration=human_readable_duration
-                )
-            else:
-                caption = f"**{new_file_name}**"
-
-            c_thumb = await rexbots.get_thumbnail(target_chat_id)
-            ph_path = None
-            if c_thumb:
-                ph_path = await client.download_media(c_thumb)
-            elif media_type == "video" and message.video and message.video.thumbs:
-                try:
-                    ph_path = await client.download_media(message.video.thumbs[0].file_id)
-                except Exception:
-                    ph_path = None
-
-            if ph_path:
-                try:
-                    img = Image.open(ph_path).convert("RGB")
-                    img.save(ph_path, "JPEG")
-                except Exception as e:
-                    logger.error(f"Failed to process video thumbnail: {e}")
-                    ph_path = None
-
-            upload_start_time = time.time()
-            common_upload_params = {
-                'chat_id': target_chat_id,
-                'caption': caption,
-                'thumb': ph_path,
-                'progress': progress_for_pyrogram,
-                'progress_args': ("Uploading", msg, upload_start_time, mode, current_count, total_count)
-            }
-
-            upload_dest = await rexbots.get_upload_dest(target_chat_id)
-            curr_size = os.path.getsize(file_path)
-
-            sent_message = None
-            if upload_dest == "Gofile" or curr_size > 4 * 1024 * 1024 * 1024:
-                from Deng_Enxi.Functions.gofile import upload_to_gofile
-                download_url = await upload_to_gofile(file_path, msg, upload_start_time)
-                sent_message = await client.send_message(
-                    chat_id=target_chat_id,
-                    text=f"File successfully uploaded to Gofile:\n{download_url}\n\n**Caption:** {caption}"
-                )
-            else:
-                from Deng_Enxi.Functions.splitter import split_file_if_needed
-                parts = await split_file_if_needed(file_path)
-                is_split = len(parts) > 1
-
-                for part_idx, part_path in enumerate(parts, 1):
-                    part_params = dict(common_upload_params)
-                    if is_split:
-                        part_params['caption'] = f"{caption}\n\n**Part {part_idx}/{len(parts)}**"
-                    if media_type == "document" or is_split:
-                        sent_message = await client.send_document(document=part_path, **part_params)
-                    elif media_type == "video":
-                        if duration > 0:
-                            part_params['duration'] = int(duration)
-                        sent_message = await client.send_video(video=part_path, **part_params)
-                    elif media_type == "audio":
-                        if duration > 0:
-                            part_params['duration'] = int(duration)
-                        sent_message = await client.send_audio(audio=part_path, **part_params)
-
-                    if is_split and part_path != file_path and os.path.exists(part_path):
-                        try:
-                            os.remove(part_path)
-                        except Exception:
-                            pass
-
-            dump_channel = getattr(Config, "DUMP_CHANNEL", None)
-            if dump_channel:
-                try:
-                    import pytz
-                    ist = pytz.timezone('Asia/Kolkata')
-                    current_time = datetime.now(ist).strftime("%Y-%m-%d %H:%M:%S IST")
-                    first_name = user.first_name if user else "N/A"
-                    username = f"@{user.username}" if user and user.username else "N/A"
-                    has_premium_accesss = await check_user_premium(user_id)
-                    premium_status = '🗸' if has_premium_accesss else '✘'
-
-                    dump_caption = (
-                        f"» UsᴇR DᴇTᴀIʟS «\n"
-                        f"ID: {user_id}\n"
-                        f"NᴀMᴇ: {first_name}\n"
-                        f"UsᴇRɴAᴍE: {username}\n"
-                        f"PʀEᴍIᴜM: {premium_status}\n"
-                        f"TɪMᴇ: {current_time}\n"
-                        f"OʀIɢIɴAʟ FɪLᴇɴAᴍE: {file_name}\n"
-                        f"RᴇNᴀMᴇD FɪLᴇɴAᴍE: {new_file_name}"
+                    file_path = await client.download_media(
+                        message,
+                        file_name=download_path,
+                        progress=progress_for_pyrogram,
+                        progress_args=("Downloading", msg, start_time, mode, current_count, total_count)
                     )
-
-                    if sent_message:
-                        if media_type == "document" and sent_message.document:
-                            await client.send_document(chat_id=dump_channel, document=sent_message.document.file_id, thumb=ph_path, caption=dump_caption)
-                        elif media_type == "video" and sent_message.video:
-                            await client.send_video(chat_id=dump_channel, video=sent_message.video.file_id, thumb=ph_path, caption=dump_caption)
-                        elif media_type == "audio" and sent_message.audio:
-                            await client.send_audio(chat_id=dump_channel, audio=sent_message.audio.file_id, thumb=ph_path, caption=dump_caption)
                 except Exception as e:
-                    logger.error(f"Error sending to dump channel: {e}")
+                    await msg.edit(f"Dᴏᴡɴʟᴏᴀᴅ ғᴀɪʟᴇᴅ: {e}")
+                    raise
 
-            await msg.delete()
+                if file_extension.lower() in ['.mp4', '.m4v']:
+                    try:
+                        await convert_to_mkv(file_path, metadata_path, user_id)
+                        file_path = metadata_path
+                    except Exception as e:
+                        await msg.edit(f"❌ EʀʀᴏR Dᴜʀɪɴɢ ᴄᴏɴᴠᴇʀᴛɪɴɢ ᴛᴏ ᴍᴋᴠ... {str(e)}")
+                        return
+
+                duration = 0
+                if media_type in ["video", "audio"] or file_name.endswith((".mp4", ".mkv", ".avi", ".webm", ".mp3", ".flac", ".wav", ".ogg")):
+                    try:
+                        duration = await detect_duration(file_path)
+                    except Exception as e:
+                        logger.error(f"Failed to detect duration: {e}")
+                        duration = 0
+                human_readable_duration = convert(duration) if duration > 0 else "N/A"
+
+                if not file_extension.lower() in ['.mp4', '.m4v']:
+                    try:
+                        await add_metadata(file_path, metadata_path, user_id)
+                        if os.path.exists(metadata_path):
+                            file_path = metadata_path
+                    except Exception as e:
+                        logger.error(f"Failed to add metadata: {e}")
+
+                try:
+                    await rexbots.col.update_one(
+                        {"_id": user_id},
+                        {
+                            "$inc": {"rename_count": 1},
+                            "$set": {
+                                "last_activity_timestamp": datetime.now()
+                            }
+                        }
+                    )
+                except Exception as e:
+                    logger.error(f"Failed to update database: {e}")
+
+                c_caption = await rexbots.get_caption(target_chat_id)
+                if c_caption:
+                    caption = c_caption.format(
+                        filename=new_file_name,
+                        filesize=humanbytes(file_size),
+                        duration=human_readable_duration
+                    )
+                else:
+                    caption = f"**{new_file_name}**"
+
+                c_thumb = await rexbots.get_thumbnail(target_chat_id)
+                ph_path = None
+                if c_thumb:
+                    ph_path = await client.download_media(c_thumb)
+                elif media_type == "video" and message.video and message.video.thumbs:
+                    try:
+                        ph_path = await client.download_media(message.video.thumbs[0].file_id)
+                    except Exception:
+                        ph_path = None
+
+                if ph_path:
+                    try:
+                        img = Image.open(ph_path).convert("RGB")
+                        img.save(ph_path, "JPEG")
+                    except Exception as e:
+                        logger.error(f"Failed to process video thumbnail: {e}")
+                        ph_path = None
+
+                upload_start_time = time.time()
+                common_upload_params = {
+                    'chat_id': target_chat_id,
+                    'caption': caption,
+                    'thumb': ph_path,
+                    'progress': progress_for_pyrogram,
+                    'progress_args': ("Uploading", msg, upload_start_time, mode, current_count, total_count)
+                }
+
+                upload_dest = await rexbots.get_upload_dest(target_chat_id)
+                curr_size = os.path.getsize(file_path)
+
+                sent_message = None
+                if upload_dest == "Gofile" or curr_size > 4 * 1024 * 1024 * 1024:
+                    from Deng_Enxi.Functions.gofile import upload_to_gofile
+                    download_url = await upload_to_gofile(file_path, msg, upload_start_time)
+                    sent_message = await client.send_message(
+                        chat_id=target_chat_id,
+                        text=f"File successfully uploaded to Gofile:\n{download_url}\n\n**Caption:** {caption}"
+                    )
+                else:
+                    from Deng_Enxi.Functions.splitter import split_file_if_needed
+                    parts = await split_file_if_needed(file_path)
+                    is_split = len(parts) > 1
+
+                    for part_idx, part_path in enumerate(parts, 1):
+                        part_params = dict(common_upload_params)
+                        if is_split:
+                            part_params['caption'] = f"{caption}\n\n**Part {part_idx}/{len(parts)}**"
+                        if media_type == "document" or is_split:
+                            sent_message = await client.send_document(document=part_path, **part_params)
+                        elif media_type == "video":
+                            if duration > 0:
+                                part_params['duration'] = int(duration)
+                            sent_message = await client.send_video(video=part_path, **part_params)
+                        elif media_type == "audio":
+                            if duration > 0:
+                                part_params['duration'] = int(duration)
+                            sent_message = await client.send_audio(audio=part_path, **part_params)
+
+                        if is_split and part_path != file_path and os.path.exists(part_path):
+                            try:
+                                os.remove(part_path)
+                            except Exception:
+                                pass
+
+                dump_channel = getattr(Config, "DUMP_CHANNEL", None)
+                if dump_channel:
+                    try:
+                        import pytz
+                        ist = pytz.timezone('Asia/Kolkata')
+                        current_time = datetime.now(ist).strftime("%Y-%m-%d %H:%M:%S IST")
+                        first_name = user.first_name if user else "N/A"
+                        username = f"@{user.username}" if user and user.username else "N/A"
+                        has_premium_accesss = await check_user_premium(user_id)
+                        premium_status = '🗸' if has_premium_accesss else '✘'
+
+                        dump_caption = (
+                            f"» UsᴇR DᴇTᴀIʟS «\n"
+                            f"ID: {user_id}\n"
+                            f"NᴀMᴇ: {first_name}\n"
+                            f"UsᴇRɴAᴍE: {username}\n"
+                            f"PʀEᴍIᴜM: {premium_status}\n"
+                            f"TɪMᴇ: {current_time}\n"
+                            f"OʀIɢIɴAʟ FɪLᴇɴAᴍE: {file_name}\n"
+                            f"RᴇNᴀMᴇD FɪLᴇɴAᴍE: {new_file_name}"
+                        )
+
+                        if sent_message:
+                            if media_type == "document" and sent_message.document:
+                                await client.send_document(chat_id=dump_channel, document=sent_message.document.file_id, thumb=ph_path, caption=dump_caption)
+                            elif media_type == "video" and sent_message.video:
+                                await client.send_video(chat_id=dump_channel, video=sent_message.video.file_id, thumb=ph_path, caption=dump_caption)
+                            elif media_type == "audio" and sent_message.audio:
+                                await client.send_audio(chat_id=dump_channel, audio=sent_message.audio.file_id, thumb=ph_path, caption=dump_caption)
+                    except Exception as e:
+                        logger.error(f"Error sending to dump channel: {e}")
+
+                await msg.delete()
 
         except Exception as e:
             if msg:
