@@ -6,6 +6,7 @@ from pyrogram import filters, Client
 from pyrogram.types import Message
 from Deng_Enxi import app
 from config import config
+from Deng_Enxi.Functions.task_queue import task_queue
 
 from Deng_Enxi.Plugins.marge import user_sessions as marge_sessions
 from Deng_Enxi.Plugins.zip import zip_sessions
@@ -53,122 +54,125 @@ async def process_merge(client, message, user_id):
         caption=f"Starting download of {total_files} queued items..."
     )
 
-    downloaded_files = []
-    output_path = None
+    user_name = message.from_user.first_name if message.from_user else "User"
 
-    try:
-        for idx, item in enumerate(queue, 1):
-            start_time = time.time()
-            if isinstance(item, dict):
-                item_type = item.get("type")
-                if item_type == "media":
-                    media_msg = item["message"]
-                    media = media_msg.document or media_msg.video or media_msg.audio or media_msg.photo
-                    file_name = getattr(media, 'file_name', f"file_{media_msg.id}")
-                    if media_msg.photo:
-                        file_name = f"photo_{media_msg.id}.jpg"
-
-                    path = f"merge_{user_id}_{media_msg.id}_{file_name}"
-                    file_path = await media_msg.download(
-                        file_name=path,
-                        progress=marge_progress_for_pyrogram,
-                        progress_args=("Downloading", msg, start_time, idx, total_files)
-                    )
-                    downloaded_files.append(file_path)
-
-            elif isinstance(item, str):
-                if os.path.exists(item):
-                    downloaded_files.append(item)
-
-        if not downloaded_files:
-            raise Exception("No files were successfully downloaded for merging.")
+    async with task_queue.run_task("Merge Files", user_id, user_name, msg):
+        downloaded_files = []
+        output_path = None
 
         try:
-            await msg.edit_caption(f"Merging {len(downloaded_files)} files...")
-        except Exception:
-            pass
+            for idx, item in enumerate(queue, 1):
+                start_time = time.time()
+                if isinstance(item, dict):
+                    item_type = item.get("type")
+                    if item_type == "media":
+                        media_msg = item["message"]
+                        media = media_msg.document or media_msg.video or media_msg.audio or media_msg.photo
+                        file_name = getattr(media, 'file_name', f"file_{media_msg.id}")
+                        if media_msg.photo:
+                            file_name = f"photo_{media_msg.id}.jpg"
 
-        files = downloaded_files
-        is_image = all(f.lower().endswith((".png", ".jpg", ".jpeg", ".webp")) for f in files)
-        is_media = all(f.lower().endswith((".mp4", ".mkv", ".avi", ".webm", ".mp3", ".wav", ".flac", ".ogg")) for f in files)
+                        path = f"merge_{user_id}_{media_msg.id}_{file_name}"
+                        file_path = await media_msg.download(
+                            file_name=path,
+                            progress=marge_progress_for_pyrogram,
+                            progress_args=("Downloading", msg, start_time, idx, total_files)
+                        )
+                        downloaded_files.append(file_path)
 
-        if is_image:
-            from PIL import Image
-            output_path = f"merged_{user_id}.pdf"
-            images = [Image.open(f).convert("RGB") for f in files]
-            images[0].save(output_path, save_all=True, append_images=images[1:])
+                elif isinstance(item, str):
+                    if os.path.exists(item):
+                        downloaded_files.append(item)
 
-        elif is_media:
-            output_path = f"merged_{user_id}{os.path.splitext(files[0])[1]}"
-            await run_ffmpeg_concat(files, output_path, user_id)
-            media_type = "video" if output_path.endswith((".mp4", ".mkv", ".avi", ".webm")) else "audio"
-        else:
-            raise Exception("Unsupported file combination for merging. Ensure all files are of similar type (Images or Media).")
+            if not downloaded_files:
+                raise Exception("No files were successfully downloaded for merging.")
 
-        if is_image:
-            media_type = "document"
-
-        # Upload Logic
-        upload_dest = await rexbots.get_upload_dest(user_id)
-        file_size = os.path.getsize(output_path)
-
-        if upload_dest == "Gofile" or file_size > 4 * 1024 * 1024 * 1024:
-            download_url = await upload_to_gofile(output_path, msg, time.time())
-            await message.reply_text(f"File Uploaded to Gofile: {download_url}")
-        else:
-            from Deng_Enxi.Functions.splitter import split_file_if_needed
-            parts = await split_file_if_needed(output_path)
-            is_split = len(parts) > 1
-
-            for part_idx, part_path in enumerate(parts, 1):
-                if media_type == "video" and not is_split:
-                    await message.reply_video(
-                        video=part_path,
-                        progress=marge_progress_for_pyrogram,
-                        progress_args=("Uploading", msg, time.time(), total_files, total_files)
-                    )
-                elif media_type == "audio" and not is_split:
-                    await message.reply_audio(
-                        audio=part_path,
-                        progress=marge_progress_for_pyrogram,
-                        progress_args=("Uploading", msg, time.time(), total_files, total_files)
-                    )
-                else:
-                    caption = f"Part {part_idx}/{len(parts)}" if is_split else None
-                    await message.reply_document(
-                        document=part_path,
-                        caption=caption,
-                        progress=marge_progress_for_pyrogram,
-                        progress_args=("Uploading", msg, time.time(), total_files, total_files)
-                    )
-
-                if is_split and part_path != output_path and os.path.exists(part_path):
-                    try:
-                        os.remove(part_path)
-                    except Exception:
-                        pass
-
-        await msg.delete()
-
-    except Exception as e:
-        try:
-            await msg.edit_caption(f"Error: {e}")
-        except Exception:
-            await msg.edit_text(f"Error: {e}")
-    finally:
-        for file in downloaded_files:
-            if file and os.path.exists(file):
-                try:
-                    os.remove(file)
-                except Exception:
-                    pass
-        if output_path and os.path.exists(output_path):
             try:
-                os.remove(output_path)
+                await msg.edit_caption(f"Merging {len(downloaded_files)} files...")
             except Exception:
                 pass
-        if user_id in marge_sessions:
-            del marge_sessions[user_id]
+
+            files = downloaded_files
+            is_image = all(f.lower().endswith((".png", ".jpg", ".jpeg", ".webp")) for f in files)
+            is_media = all(f.lower().endswith((".mp4", ".mkv", ".avi", ".webm", ".mp3", ".wav", ".flac", ".ogg")) for f in files)
+
+            if is_image:
+                from PIL import Image
+                output_path = f"merged_{user_id}.pdf"
+                images = [Image.open(f).convert("RGB") for f in files]
+                images[0].save(output_path, save_all=True, append_images=images[1:])
+
+            elif is_media:
+                output_path = f"merged_{user_id}{os.path.splitext(files[0])[1]}"
+                await run_ffmpeg_concat(files, output_path, user_id)
+                media_type = "video" if output_path.endswith((".mp4", ".mkv", ".avi", ".webm")) else "audio"
+            else:
+                raise Exception("Unsupported file combination for merging. Ensure all files are of similar type (Images or Media).")
+
+            if is_image:
+                media_type = "document"
+
+            # Upload Logic
+            upload_dest = await rexbots.get_upload_dest(user_id)
+            file_size = os.path.getsize(output_path)
+
+            if upload_dest == "Gofile" or file_size > 4 * 1024 * 1024 * 1024:
+                download_url = await upload_to_gofile(output_path, msg, time.time())
+                await message.reply_text(f"File Uploaded to Gofile: {download_url}")
+            else:
+                from Deng_Enxi.Functions.splitter import split_file_if_needed
+                parts = await split_file_if_needed(output_path)
+                is_split = len(parts) > 1
+
+                for part_idx, part_path in enumerate(parts, 1):
+                    if media_type == "video" and not is_split:
+                        await message.reply_video(
+                            video=part_path,
+                            progress=marge_progress_for_pyrogram,
+                            progress_args=("Uploading", msg, time.time(), total_files, total_files)
+                        )
+                    elif media_type == "audio" and not is_split:
+                        await message.reply_audio(
+                            audio=part_path,
+                            progress=marge_progress_for_pyrogram,
+                            progress_args=("Uploading", msg, time.time(), total_files, total_files)
+                        )
+                    else:
+                        caption = f"Part {part_idx}/{len(parts)}" if is_split else None
+                        await message.reply_document(
+                            document=part_path,
+                            caption=caption,
+                            progress=marge_progress_for_pyrogram,
+                            progress_args=("Uploading", msg, time.time(), total_files, total_files)
+                        )
+
+                    if is_split and part_path != output_path and os.path.exists(part_path):
+                        try:
+                            os.remove(part_path)
+                        except Exception:
+                            pass
+
+            await msg.delete()
+
+        except Exception as e:
+            try:
+                await msg.edit_caption(f"Error: {e}")
+            except Exception:
+                await msg.edit_text(f"Error: {e}")
+        finally:
+            for file in downloaded_files:
+                if file and os.path.exists(file):
+                    try:
+                        os.remove(file)
+                    except Exception:
+                        pass
+            if output_path and os.path.exists(output_path):
+                try:
+                    os.remove(output_path)
+                except Exception:
+                    pass
+            if user_id in marge_sessions:
+                del marge_sessions[user_id]
 
 
 async def process_zip(client, message, user_id):
@@ -185,93 +189,96 @@ async def process_zip(client, message, user_id):
         f"Starting download of {total_files} queued items for archiving..."
     )
 
-    downloaded_files = []
-    output_path = None
+    user_name = message.from_user.first_name if message.from_user else "User"
 
-    try:
-        for idx, item in enumerate(queue, 1):
-            start_time = time.time()
-            if isinstance(item, dict):
-                item_type = item.get("type")
-                if item_type == "media":
-                    media_msg = item["message"]
-                    media = media_msg.document or media_msg.video or media_msg.audio or media_msg.photo
-                    file_name = getattr(media, 'file_name', f"file_{media_msg.id}")
-                    if media_msg.photo:
-                        file_name = f"photo_{media_msg.id}.jpg"
-
-                    path = f"zip_{user_id}_{media_msg.id}_{file_name}"
-                    file_path = await media_msg.download(
-                        file_name=path,
-                        progress=progress_for_pyrogram,
-                        progress_args=("Downloading", msg, start_time, "Achieve", idx, total_files)
-                    )
-                    downloaded_files.append(file_path)
-
-            elif isinstance(item, str):
-                if os.path.exists(item):
-                    downloaded_files.append(item)
-
-        if not downloaded_files:
-            raise Exception("No files were successfully downloaded for zipping.")
+    async with task_queue.run_task("Zip Files", user_id, user_name, msg):
+        downloaded_files = []
+        output_path = None
 
         try:
-            await msg.edit_text(f"Creating zip archive for {len(downloaded_files)} files...")
-        except Exception:
-            pass
+            for idx, item in enumerate(queue, 1):
+                start_time = time.time()
+                if isinstance(item, dict):
+                    item_type = item.get("type")
+                    if item_type == "media":
+                        media_msg = item["message"]
+                        media = media_msg.document or media_msg.video or media_msg.audio or media_msg.photo
+                        file_name = getattr(media, 'file_name', f"file_{media_msg.id}")
+                        if media_msg.photo:
+                            file_name = f"photo_{media_msg.id}.jpg"
 
-        output_path = f"archive_{user_id}.zip"
-        with zipfile.ZipFile(output_path, 'w', zipfile.ZIP_DEFLATED) as zipf:
-            for file in downloaded_files:
-                if os.path.exists(file):
-                    zipf.write(file, os.path.basename(file))
+                        path = f"zip_{user_id}_{media_msg.id}_{file_name}"
+                        file_path = await media_msg.download(
+                            file_name=path,
+                            progress=progress_for_pyrogram,
+                            progress_args=("Downloading", msg, start_time, "Achieve", idx, total_files)
+                        )
+                        downloaded_files.append(file_path)
 
-        upload_dest = await rexbots.get_upload_dest(user_id)
-        file_size = os.path.getsize(output_path)
+                elif isinstance(item, str):
+                    if os.path.exists(item):
+                        downloaded_files.append(item)
 
-        if upload_dest == "Gofile" or file_size > 4 * 1024 * 1024 * 1024:
-            download_url = await upload_to_gofile(output_path, msg, time.time())
-            await message.reply_text(f"Archive Uploaded to Gofile: {download_url}")
-        else:
-            from Deng_Enxi.Functions.splitter import split_file_if_needed
-            parts = await split_file_if_needed(output_path)
-            is_split = len(parts) > 1
+            if not downloaded_files:
+                raise Exception("No files were successfully downloaded for zipping.")
 
-            for part_idx, part_path in enumerate(parts, 1):
-                caption = f"Part {part_idx}/{len(parts)}" if is_split else None
-                await message.reply_document(
-                    document=part_path,
-                    caption=caption,
-                    progress=progress_for_pyrogram,
-                    progress_args=("Uploading", msg, time.time(), "Achieve", total_files, total_files)
-                )
-                if is_split and part_path != output_path and os.path.exists(part_path):
-                    try:
-                        os.remove(part_path)
-                    except Exception:
-                        pass
-
-        await msg.delete()
-
-    except Exception as e:
-        try:
-            await msg.edit_text(f"Error: {e}")
-        except Exception:
-            await message.reply_text(f"Error: {e}")
-    finally:
-        for file in downloaded_files:
-            if file and os.path.exists(file):
-                try:
-                    os.remove(file)
-                except Exception:
-                    pass
-        if output_path and os.path.exists(output_path):
             try:
-                os.remove(output_path)
+                await msg.edit_text(f"Creating zip archive for {len(downloaded_files)} files...")
             except Exception:
                 pass
-        if user_id in zip_sessions:
-            del zip_sessions[user_id]
+
+            output_path = f"archive_{user_id}.zip"
+            with zipfile.ZipFile(output_path, 'w', zipfile.ZIP_DEFLATED) as zipf:
+                for file in downloaded_files:
+                    if os.path.exists(file):
+                        zipf.write(file, os.path.basename(file))
+
+            upload_dest = await rexbots.get_upload_dest(user_id)
+            file_size = os.path.getsize(output_path)
+
+            if upload_dest == "Gofile" or file_size > 4 * 1024 * 1024 * 1024:
+                download_url = await upload_to_gofile(output_path, msg, time.time())
+                await message.reply_text(f"Archive Uploaded to Gofile: {download_url}")
+            else:
+                from Deng_Enxi.Functions.splitter import split_file_if_needed
+                parts = await split_file_if_needed(output_path)
+                is_split = len(parts) > 1
+
+                for part_idx, part_path in enumerate(parts, 1):
+                    caption = f"Part {part_idx}/{len(parts)}" if is_split else None
+                    await message.reply_document(
+                        document=part_path,
+                        caption=caption,
+                        progress=progress_for_pyrogram,
+                        progress_args=("Uploading", msg, time.time(), "Achieve", total_files, total_files)
+                    )
+                    if is_split and part_path != output_path and os.path.exists(part_path):
+                        try:
+                            os.remove(part_path)
+                        except Exception:
+                            pass
+
+            await msg.delete()
+
+        except Exception as e:
+            try:
+                await msg.edit_text(f"Error: {e}")
+            except Exception:
+                await message.reply_text(f"Error: {e}")
+        finally:
+            for file in downloaded_files:
+                if file and os.path.exists(file):
+                    try:
+                        os.remove(file)
+                    except Exception:
+                        pass
+            if output_path and os.path.exists(output_path):
+                try:
+                    os.remove(output_path)
+                except Exception:
+                    pass
+            if user_id in zip_sessions:
+                del zip_sessions[user_id]
 
 
 async def process_extract(client, message, user_id):
@@ -282,53 +289,56 @@ async def process_extract(client, message, user_id):
         f"Processing extract queue: downloading 5MB chunk for {total_files} queued item(s)..."
     )
 
-    temp_dir = os.path.join("downloads", f"extract_{user_id}")
+    user_name = message.from_user.first_name if message.from_user else "User"
 
-    try:
-        for idx, item in enumerate(queue, 1):
-            await msg.edit_text(f"Downloading 5MB chunk for item {idx}/{total_files}...")
-            chunk_path = await download_5mb_chunk(item, temp_dir, user_id)
+    async with task_queue.run_task("Extract Streams", user_id, user_name, msg):
+        temp_dir = os.path.join("downloads", f"extract_{user_id}")
 
-            await msg.edit_text(f"Probing video, audio, and subtitle streams for item {idx}/{total_files}...")
-            categorized_streams = await probe_file_streams(chunk_path)
-
-            v_count = len(categorized_streams["video"])
-            a_count = len(categorized_streams["audio"])
-            s_count = len(categorized_streams["subtitle"])
-
-            if v_count == 0 and a_count == 0 and s_count == 0:
-                await message.reply_text(f"Item #{idx}: No video, audio, or subtitle streams found in 5MB chunk.")
-            else:
-                item_id = id(item)
-                stream_items_store[item_id] = {"item": item, "user_id": user_id}
-                reply_markup = build_extract_buttons(user_id, item_id, categorized_streams)
-                await message.reply_text(
-                    f"**Streams for item #{idx}:**\n"
-                    f"🎥 Video streams: {v_count}\n"
-                    f"🎵 Audio streams: {a_count}\n"
-                    f"💬 Subtitle streams: {s_count}\n\n"
-                    f"Select an item button below to extract:",
-                    reply_markup=reply_markup
-                )
-
-            if chunk_path and os.path.exists(chunk_path):
-                os.remove(chunk_path)
-
-        await msg.delete()
-
-    except Exception as e:
         try:
-            await msg.edit_text(f"Error extracting streams: {e}")
-        except Exception:
-            await message.reply_text(f"Error extracting streams: {e}")
-    finally:
-        if os.path.exists(temp_dir):
+            for idx, item in enumerate(queue, 1):
+                await msg.edit_text(f"Downloading 5MB chunk for item {idx}/{total_files}...")
+                chunk_path = await download_5mb_chunk(item, temp_dir, user_id)
+
+                await msg.edit_text(f"Probing video, audio, and subtitle streams for item {idx}/{total_files}...")
+                categorized_streams = await probe_file_streams(chunk_path)
+
+                v_count = len(categorized_streams["video"])
+                a_count = len(categorized_streams["audio"])
+                s_count = len(categorized_streams["subtitle"])
+
+                if v_count == 0 and a_count == 0 and s_count == 0:
+                    await message.reply_text(f"Item #{idx}: No video, audio, or subtitle streams found in 5MB chunk.")
+                else:
+                    item_id = id(item)
+                    stream_items_store[item_id] = {"item": item, "user_id": user_id}
+                    reply_markup = build_extract_buttons(user_id, item_id, categorized_streams)
+                    await message.reply_text(
+                        f"**Streams for item #{idx}:**\n"
+                        f"🎥 Video streams: {v_count}\n"
+                        f"🎵 Audio streams: {a_count}\n"
+                        f"💬 Subtitle streams: {s_count}\n\n"
+                        f"Select an item button below to extract:",
+                        reply_markup=reply_markup
+                    )
+
+                if chunk_path and os.path.exists(chunk_path):
+                    os.remove(chunk_path)
+
+            await msg.delete()
+
+        except Exception as e:
             try:
-                shutil.rmtree(temp_dir)
+                await msg.edit_text(f"Error extracting streams: {e}")
             except Exception:
-                pass
-        if user_id in extract_sessions:
-            del extract_sessions[user_id]
+                await message.reply_text(f"Error extracting streams: {e}")
+        finally:
+            if os.path.exists(temp_dir):
+                try:
+                    shutil.rmtree(temp_dir)
+                except Exception:
+                    pass
+            if user_id in extract_sessions:
+                del extract_sessions[user_id]
 
 
 @app.on_message(filters.command(["done"], prefixes=config.COMMAND_PREFIXES))

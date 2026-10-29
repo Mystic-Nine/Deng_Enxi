@@ -9,6 +9,7 @@ from pyrogram.types import Message
 from Deng_Enxi import app
 from config import config
 from Deng_Enxi.Functions.auto_rename_utils import progress_for_pyrogram
+from Deng_Enxi.Functions.task_queue import task_queue
 
 
 def get_ffcode_template(quality: str) -> str:
@@ -158,100 +159,103 @@ async def encode_cmd(client: Client, message: Message):
 
     sts = await message.reply_text("⏳ Downloading video for encoding...")
 
-    user_id = message.from_user.id if message.from_user else "default"
-    msg_id = message.id
-    temp_dir = os.path.join("downloads", f"encode_{user_id}_{msg_id}")
-    os.makedirs(temp_dir, exist_ok=True)
+    user_id = message.from_user.id if message.from_user else 0
+    user_name = message.from_user.first_name if message.from_user else "User"
 
-    input_path = None
-    output_path = os.path.join(temp_dir, f"encoded_{quality}.mp4")
-    progress_file = os.path.join(temp_dir, "progress.txt")
+    async with task_queue.run_task(f"Encode ({quality})", user_id, user_name, sts):
+        msg_id = message.id
+        temp_dir = os.path.join("downloads", f"encode_{user_id}_{msg_id}")
+        os.makedirs(temp_dir, exist_ok=True)
 
-    try:
-        c_time = time.time()
-        input_path = await client.download_media(
-            media_msg,
-            file_name=os.path.join(temp_dir, "input_video"),
-            progress=progress_for_pyrogram,
-            progress_args=("Downloading", sts, c_time, f"Encode ({quality})")
-        )
+        input_path = None
+        output_path = os.path.join(temp_dir, f"encoded_{quality}.mp4")
+        progress_file = os.path.join(temp_dir, "progress.txt")
 
-        if not input_path or not os.path.exists(input_path):
-            return await sts.edit_text("❌ Failed to download input video.")
-
-        await sts.edit_text(f"⏳ Encoding video to **{quality}**... Please wait.")
-
-        total_duration = await get_video_duration(input_path)
-
-        template = get_ffcode_template(quality)
-        cmd_str = template.format(input_path, progress_file, output_path)
-        cmd_list = shlex.split(cmd_str)
-
-        e_time = time.time()
-        process = await asyncio.create_subprocess_exec(
-            *cmd_list,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE
-        )
-
-        monitor_task = asyncio.create_task(
-            monitor_ffmpeg_progress(process, progress_file, total_duration, sts, quality, e_time)
-        )
-
-        stdout, stderr = await process.communicate()
-
-        monitor_task.cancel()
         try:
-            await monitor_task
-        except asyncio.CancelledError:
-            pass
+            c_time = time.time()
+            input_path = await client.download_media(
+                media_msg,
+                file_name=os.path.join(temp_dir, "input_video"),
+                progress=progress_for_pyrogram,
+                progress_args=("Downloading", sts, c_time, f"Encode ({quality})")
+            )
 
-        if process.returncode != 0 or not os.path.exists(output_path):
-            error_msg = stderr.decode() if stderr else "Unknown error"
-            return await sts.edit_text(f"❌ Encoding failed:\n`{error_msg[-300:]}`")
+            if not input_path or not os.path.exists(input_path):
+                return await sts.edit_text("❌ Failed to download input video.")
 
-        await sts.edit_text(f"⏳ Uploading **{quality}** encoded video...")
+            await sts.edit_text(f"⏳ Encoding video to **{quality}**... Please wait.")
 
-        caption = f"🎬 **Encoded Video ({quality})**"
-        u_time = time.time()
+            total_duration = await get_video_duration(input_path)
 
-        from Deng_Enxi.Functions.splitter import split_file_if_needed
-        parts = await split_file_if_needed(output_path)
-        is_split = len(parts) > 1
+            template = get_ffcode_template(quality)
+            cmd_str = template.format(input_path, progress_file, output_path)
+            cmd_list = shlex.split(cmd_str)
 
-        for part_idx, part_path in enumerate(parts, 1):
-            p_caption = f"{caption}\n\n**Part {part_idx}/{len(parts)}**" if is_split else caption
-            if is_split:
-                await message.reply_document(
-                    document=part_path,
-                    caption=p_caption,
-                    progress=progress_for_pyrogram,
-                    progress_args=("Uploading", sts, u_time, f"Encode ({quality})")
-                )
-            else:
-                await message.reply_video(
-                    video=part_path,
-                    caption=p_caption,
-                    progress=progress_for_pyrogram,
-                    progress_args=("Uploading", sts, u_time, f"Encode ({quality})")
-                )
+            e_time = time.time()
+            process = await asyncio.create_subprocess_exec(
+                *cmd_list,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE
+            )
 
-            if is_split and part_path != output_path and os.path.exists(part_path):
+            monitor_task = asyncio.create_task(
+                monitor_ffmpeg_progress(process, progress_file, total_duration, sts, quality, e_time)
+            )
+
+            stdout, stderr = await process.communicate()
+
+            monitor_task.cancel()
+            try:
+                await monitor_task
+            except asyncio.CancelledError:
+                pass
+
+            if process.returncode != 0 or not os.path.exists(output_path):
+                error_msg = stderr.decode() if stderr else "Unknown error"
+                return await sts.edit_text(f"❌ Encoding failed:\n`{error_msg[-300:]}`")
+
+            await sts.edit_text(f"⏳ Uploading **{quality}** encoded video...")
+
+            caption = f"🎬 **Encoded Video ({quality})**"
+            u_time = time.time()
+
+            from Deng_Enxi.Functions.splitter import split_file_if_needed
+            parts = await split_file_if_needed(output_path)
+            is_split = len(parts) > 1
+
+            for part_idx, part_path in enumerate(parts, 1):
+                p_caption = f"{caption}\n\n**Part {part_idx}/{len(parts)}**" if is_split else caption
+                if is_split:
+                    await message.reply_document(
+                        document=part_path,
+                        caption=p_caption,
+                        progress=progress_for_pyrogram,
+                        progress_args=("Uploading", sts, u_time, f"Encode ({quality})")
+                    )
+                else:
+                    await message.reply_video(
+                        video=part_path,
+                        caption=p_caption,
+                        progress=progress_for_pyrogram,
+                        progress_args=("Uploading", sts, u_time, f"Encode ({quality})")
+                    )
+
+                if is_split and part_path != output_path and os.path.exists(part_path):
+                    try:
+                        os.remove(part_path)
+                    except Exception:
+                        pass
+            await sts.delete()
+
+        except Exception as e:
+            await sts.edit_text(f"❌ Error during encoding: `{e}`")
+
+        finally:
+            if os.path.exists(temp_dir):
                 try:
-                    os.remove(part_path)
+                    shutil.rmtree(temp_dir, ignore_errors=True)
                 except Exception:
                     pass
-        await sts.delete()
-
-    except Exception as e:
-        await sts.edit_text(f"❌ Error during encoding: `{e}`")
-
-    finally:
-        if os.path.exists(temp_dir):
-            try:
-                shutil.rmtree(temp_dir, ignore_errors=True)
-            except Exception:
-                pass
 
 
 __module__ = "Encode"

@@ -3,6 +3,7 @@ from pyrogram.types import Message
 from Deng_Enxi import app
 from config import Config
 from Deng_Enxi.Functions.auto_rename_utils import progress_for_pyrogram
+from Deng_Enxi.Functions.task_queue import task_queue
 import os
 import time
 import asyncio
@@ -37,73 +38,77 @@ async def trim_video(client: Client, message: Message):
     file_path = None
     output_path = None
 
-    try:
-        c_time = time.time()
-        file_path = await media_msg.download(
-            progress=progress_for_pyrogram,
-            progress_args=("Downloading", sts, c_time, "Trim")
-        )
+    user_id = message.from_user.id if message.from_user else 0
+    user_name = message.from_user.first_name if message.from_user else "User"
 
-        if not file_path or not os.path.exists(file_path):
-            return await sts.edit_text("Failed to download video.")
+    async with task_queue.run_task("Trim Video", user_id, user_name, sts):
+        try:
+            c_time = time.time()
+            file_path = await media_msg.download(
+                progress=progress_for_pyrogram,
+                progress_args=("Downloading", sts, c_time, "Trim")
+            )
 
-        output_path = f"trimmed_{int(time.time())}.mp4"
+            if not file_path or not os.path.exists(file_path):
+                return await sts.edit_text("Failed to download video.")
 
-        await sts.edit_text(f"Trimming video from {start_time_str} to {end_time_str}...")
+            output_path = f"trimmed_{int(time.time())}.mp4"
 
-        cmd = ['ffmpeg', '-y', '-i', file_path, '-ss', start_time_str, '-to', end_time_str, '-c', 'copy', output_path]
+            await sts.edit_text(f"Trimming video from {start_time_str} to {end_time_str}...")
 
-        process = await asyncio.create_subprocess_exec(
-            *cmd,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE
-        )
+            cmd = ['ffmpeg', '-y', '-i', file_path, '-ss', start_time_str, '-to', end_time_str, '-c', 'copy', output_path]
 
-        stdout, stderr = await process.communicate()
+            process = await asyncio.create_subprocess_exec(
+                *cmd,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE
+            )
 
-        if process.returncode != 0:
-            return await sts.edit_text("Trimming failed. Check time format.")
+            stdout, stderr = await process.communicate()
 
-        await sts.edit_text("Uploading trimmed video...")
+            if process.returncode != 0:
+                return await sts.edit_text("Trimming failed. Check time format.")
 
-        u_time = time.time()
-        caption = f"Trimmed from {start_time_str} to {end_time_str}"
+            await sts.edit_text("Uploading trimmed video...")
 
-        from Deng_Enxi.Functions.splitter import split_file_if_needed
-        parts = await split_file_if_needed(output_path)
-        is_split = len(parts) > 1
+            u_time = time.time()
+            caption = f"Trimmed from {start_time_str} to {end_time_str}"
 
-        for part_idx, part_path in enumerate(parts, 1):
-            p_caption = f"{caption}\n\n**Part {part_idx}/{len(parts)}**" if is_split else caption
-            if is_split:
-                await message.reply_document(
-                    document=part_path,
-                    caption=p_caption,
-                    progress=progress_for_pyrogram,
-                    progress_args=("Uploading", sts, u_time, "Trim")
-                )
-            else:
-                await message.reply_video(
-                    video=part_path,
-                    caption=p_caption,
-                    progress=progress_for_pyrogram,
-                    progress_args=("Uploading", sts, u_time, "Trim")
-                )
+            from Deng_Enxi.Functions.splitter import split_file_if_needed
+            parts = await split_file_if_needed(output_path)
+            is_split = len(parts) > 1
 
-            if is_split and part_path != output_path and os.path.exists(part_path):
-                try:
-                    os.remove(part_path)
-                except Exception:
-                    pass
-        await sts.delete()
+            for part_idx, part_path in enumerate(parts, 1):
+                p_caption = f"{caption}\n\n**Part {part_idx}/{len(parts)}**" if is_split else caption
+                if is_split:
+                    await message.reply_document(
+                        document=part_path,
+                        caption=p_caption,
+                        progress=progress_for_pyrogram,
+                        progress_args=("Uploading", sts, u_time, "Trim")
+                    )
+                else:
+                    await message.reply_video(
+                        video=part_path,
+                        caption=p_caption,
+                        progress=progress_for_pyrogram,
+                        progress_args=("Uploading", sts, u_time, "Trim")
+                    )
 
-    except Exception as e:
-        await sts.edit_text(f"Error: {e}")
-    finally:
-        if file_path and os.path.exists(file_path):
-            os.remove(file_path)
-        if output_path and os.path.exists(output_path):
-            os.remove(output_path)
+                if is_split and part_path != output_path and os.path.exists(part_path):
+                    try:
+                        os.remove(part_path)
+                    except Exception:
+                        pass
+            await sts.delete()
+
+        except Exception as e:
+            await sts.edit_text(f"Error: {e}")
+        finally:
+            if file_path and os.path.exists(file_path):
+                os.remove(file_path)
+            if output_path and os.path.exists(output_path):
+                os.remove(output_path)
 
 __module__ = "Trim"
 __help__ = """**Trim Command**
