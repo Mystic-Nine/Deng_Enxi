@@ -124,5 +124,36 @@ class Seishiro:
         except Exception as e:
             logging.error(f'Error writing token.pickle to disk: {e}')
 
+    async def get_user_settings(self, user_id):
+        defaults = {
+            "crf": 27,
+            "resolution": "480p",
+            "preset": "veryfast",
+            "tune": "none",
+            "vcodec": "libx264",
+            "acodec": "Opus",
+            "abitrate": "48k",
+            "auto_encode": True,
+            "send_as": "Document"
+        }
+        try:
+            user = await self.col.find_one({'_id': int(user_id)})
+            if user and 'user_settings' in user and isinstance(user['user_settings'], dict):
+                saved = user['user_settings']
+                defaults.update(saved)
+        except Exception as e:
+            logging.error(f'Error getting user settings for {user_id}: {e}')
+        return defaults
+
+    async def set_user_setting(self, user_id, setting_key, setting_value):
+        try:
+            await self.col.update_one(
+                {'_id': int(user_id)},
+                {'$set': {f'user_settings.{setting_key}': setting_value}},
+                upsert=True
+            )
+        except Exception as e:
+            logging.error(f'Error setting user setting {setting_key} for {user_id}: {e}')
+
 
 rename_db = Seishiro(Config.MONGODB_URI, Config.DATABASE_NAME)

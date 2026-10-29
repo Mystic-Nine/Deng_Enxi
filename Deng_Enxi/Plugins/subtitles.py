@@ -106,6 +106,14 @@ async def hard_sub_cmd(client: Client, message: Message):
 
             await msg.edit_text("Uploading hardsubbed video...")
             u_time = time.time()
+            file_size = os.path.getsize(output_path)
+
+            from Deng_Enxi.Functions.gdrive import is_gdrive_configured, upload_to_gdrive
+            if file_size >= 2 * 1024 * 1024 * 1024 and await is_gdrive_configured(user_id):
+                gdrive_url = await upload_to_gdrive(output_path, user_id, msg, u_time)
+                await message.reply_text(f"📁 **Hardsubbed Video Uploaded to Google Drive:**\n{gdrive_url}")
+                await msg.delete()
+                return
 
             from Deng_Enxi.Functions.splitter import split_file_if_needed
             parts = await split_file_if_needed(output_path)
@@ -221,6 +229,14 @@ async def soft_sub_cmd(client: Client, message: Message):
 
             await msg.edit_text("Uploading softsubbed video...")
             u_time = time.time()
+            file_size = os.path.getsize(output_path)
+
+            from Deng_Enxi.Functions.gdrive import is_gdrive_configured, upload_to_gdrive
+            if file_size >= 2 * 1024 * 1024 * 1024 and await is_gdrive_configured(user_id):
+                gdrive_url = await upload_to_gdrive(output_path, user_id, msg, u_time)
+                await message.reply_text(f"📁 **Softsubbed Video Uploaded to Google Drive:**\n{gdrive_url}")
+                await msg.delete()
+                return
 
             from Deng_Enxi.Functions.splitter import split_file_if_needed
             parts = await split_file_if_needed(output_path)

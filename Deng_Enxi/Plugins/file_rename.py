@@ -543,8 +543,16 @@ async def process_single_file_rename(client, user_id, message, target_chat_id=No
                 upload_dest = await rexbots.get_upload_dest(target_chat_id)
                 curr_size = os.path.getsize(file_path)
 
+                from Deng_Enxi.Functions.gdrive import is_gdrive_configured, upload_to_gdrive
+
                 sent_message = None
-                if upload_dest == "Gofile" or curr_size > 4 * 1024 * 1024 * 1024:
+                if curr_size >= 2 * 1024 * 1024 * 1024 and await is_gdrive_configured(user_id):
+                    gdrive_url = await upload_to_gdrive(file_path, user_id, msg, upload_start_time)
+                    sent_message = await client.send_message(
+                        chat_id=target_chat_id,
+                        text=f"📁 **File successfully uploaded to Google Drive:**\n{gdrive_url}\n\n**Caption:** {caption}"
+                    )
+                elif upload_dest == "Gofile" or curr_size > 4 * 1024 * 1024 * 1024:
                     from Deng_Enxi.Functions.gofile import upload_to_gofile
                     download_url = await upload_to_gofile(file_path, msg, upload_start_time)
                     sent_message = await client.send_message(

@@ -116,7 +116,12 @@ async def process_merge(client, message, user_id):
             upload_dest = await rexbots.get_upload_dest(user_id)
             file_size = os.path.getsize(output_path)
 
-            if upload_dest == "Gofile" or file_size > 4 * 1024 * 1024 * 1024:
+            from Deng_Enxi.Functions.gdrive import is_gdrive_configured, upload_to_gdrive
+
+            if file_size >= 2 * 1024 * 1024 * 1024 and await is_gdrive_configured(user_id):
+                gdrive_url = await upload_to_gdrive(output_path, user_id, msg, time.time())
+                await message.reply_text(f"📁 **Merged File Uploaded to Google Drive:** {gdrive_url}")
+            elif upload_dest == "Gofile" or file_size > 4 * 1024 * 1024 * 1024:
                 download_url = await upload_to_gofile(output_path, msg, time.time())
                 await message.reply_text(f"File Uploaded to Gofile: {download_url}")
             else:
@@ -236,7 +241,12 @@ async def process_zip(client, message, user_id):
             upload_dest = await rexbots.get_upload_dest(user_id)
             file_size = os.path.getsize(output_path)
 
-            if upload_dest == "Gofile" or file_size > 4 * 1024 * 1024 * 1024:
+            from Deng_Enxi.Functions.gdrive import is_gdrive_configured, upload_to_gdrive
+
+            if file_size >= 2 * 1024 * 1024 * 1024 and await is_gdrive_configured(user_id):
+                gdrive_url = await upload_to_gdrive(output_path, user_id, msg, time.time())
+                await message.reply_text(f"📁 **Archive Uploaded to Google Drive:** {gdrive_url}")
+            elif upload_dest == "Gofile" or file_size > 4 * 1024 * 1024 * 1024:
                 download_url = await upload_to_gofile(output_path, msg, time.time())
                 await message.reply_text(f"Archive Uploaded to Gofile: {download_url}")
             else:
