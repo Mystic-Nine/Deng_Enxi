@@ -69,7 +69,16 @@ async def unzip_cmd(client: Client, message: Message):
             total_extracted = len(extracted_files)
             await msg.edit_text(f"Extracted {total_extracted} file(s). Uploading...")
 
+            from Deng_Enxi.Functions.gdrive import is_gdrive_configured, upload_to_gdrive
+
             for idx, file_path in enumerate(extracted_files, 1):
+                file_size = os.path.getsize(file_path)
+                u_start = time.time()
+                if file_size >= 2 * 1024 * 1024 * 1024 and await is_gdrive_configured(user_id):
+                    gdrive_url = await upload_to_gdrive(file_path, user_id, msg, u_start)
+                    await message.reply_text(f"📁 **Extracted File Uploaded to Google Drive:** `{os.path.basename(file_path)}`\n{gdrive_url}")
+                    continue
+
                 parts = await split_file_if_needed(file_path)
                 is_split = len(parts) > 1
 
