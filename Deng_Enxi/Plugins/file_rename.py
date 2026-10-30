@@ -316,7 +316,13 @@ async def process_single_file_rename(client, user_id, message, target_chat_id=No
         try:
             user = message.from_user
             format_template = await rexbots.get_format_template(user_id)
-            media_preference = await rexbots.get_media_preference(user_id)
+            user_settings = await rexbots.get_user_settings(user_id)
+            send_as_setting = user_settings.get("send_as") if user_settings else None
+
+            if send_as_setting:
+                media_preference = send_as_setting.lower()
+            else:
+                media_preference = await rexbots.get_media_preference(user_id)
 
             if not format_template and not custom_file_name:
                 if status_msg:
@@ -476,7 +482,11 @@ async def process_single_file_rename(client, user_id, message, target_chat_id=No
                 duration = 0
                 if media_type in ["video", "audio"] or file_name.endswith((".mp4", ".mkv", ".avi", ".webm", ".mp3", ".flac", ".wav", ".ogg")):
                     try:
-                        duration = await detect_duration(file_path)
+                        raw_duration = await detect_duration(file_path)
+                        if raw_duration > 0:
+                            duration = max(1, int(round(raw_duration)))
+                        else:
+                            duration = 0
                     except Exception as e:
                         logger.error(f"Failed to detect duration: {e}")
                         duration = 0
