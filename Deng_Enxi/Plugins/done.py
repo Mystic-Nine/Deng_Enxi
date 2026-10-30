@@ -129,10 +129,13 @@ async def process_merge(client, message, user_id):
                 parts = await split_file_if_needed(output_path)
                 is_split = len(parts) > 1
 
+                from Deng_Enxi.Plugins.file_rename import detect_duration
                 for part_idx, part_path in enumerate(parts, 1):
                     if media_type == "video" and not is_split:
+                        part_dur = await detect_duration(part_path) if os.path.exists(part_path) else 0
                         await message.reply_video(
                             video=part_path,
+                            duration=int(part_dur) if part_dur > 0 else None,
                             progress=marge_progress_for_pyrogram,
                             progress_args=("Uploading", msg, time.time(), total_files, total_files)
                         )

@@ -81,35 +81,58 @@ def detect_quality(file_name):
     return quality_order.get(match.group(1).lower(), 7) if match else 7
 
 async def detect_duration(file_path):
-    """Detect the duration of a video or audio file using ffprobe."""
+    """Detect the duration of a video or audio file using ffprobe and fallbacks."""
+    if not file_path or not os.path.exists(file_path):
+        return 0
+
     ffprobe = shutil.which('ffprobe')
-    if not ffprobe:
-        logger.error("ffprobe not found in PATH")
-        raise RuntimeError("ffprobe not found in PATH")
+    if ffprobe:
+        cmd = [
+            ffprobe,
+            '-v', 'quiet',
+            '-print_format', 'json',
+            '-show_format',
+            '-show_streams',
+            file_path
+        ]
 
-    cmd = [
-        ffprobe,
-        '-v', 'quiet',
-        '-print_format', 'json',
-        '-show_format',
-        file_path
-    ]
+        try:
+            process = await asyncio.create_subprocess_exec(
+                *cmd,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE
+            )
+            stdout, stderr = await process.communicate()
+            info = json.loads(stdout)
+            format_info = info.get('format', {})
+            duration_str = format_info.get('duration')
+            if duration_str and duration_str != "N/A":
+                dur = float(duration_str)
+                if dur > 0:
+                    return dur
 
-    process = await asyncio.create_subprocess_exec(
-        *cmd,
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE
-    )
-    stdout, stderr = await process.communicate()
+            for stream in info.get("streams", []):
+                s_dur = stream.get("duration")
+                if s_dur and s_dur != "N/A":
+                    dur = float(s_dur)
+                    if dur > 0:
+                        return dur
+        except Exception as e:
+            logger.error(f"Duration detection error in ffprobe: {e}")
 
     try:
-        info = json.loads(stdout)
-        format_info = info.get('format', {})
-        duration = float(format_info.get('duration', 0))
-        return duration
+        import cv2
+        cap = cv2.VideoCapture(file_path)
+        if cap.isOpened():
+            fps = cap.get(cv2.CAP_PROP_FPS)
+            frame_count = cap.get(cv2.CAP_PROP_FRAME_COUNT)
+            cap.release()
+            if fps > 0 and frame_count > 0:
+                return frame_count / fps
     except Exception as e:
-        logger.error(f"Duration detection error: {e}")
-        return 0
+        logger.error(f"Duration detection error in cv2: {e}")
+
+    return 0
 
 def extract_episode_number(filename):
     if not filename:
@@ -317,6 +340,9 @@ async def process_single_file_rename(client, user_id, message, target_chat_id=No
             user = message.from_user
             format_template = await rexbots.get_format_template(user_id)
             media_preference = await rexbots.get_media_preference(user_id)
+            user_settings = await rexbots.get_user_settings(user_id)
+            auto_encode = user_settings.get("auto_encode", True)
+            send_as_setting = user_settings.get("send_as", "Document").lower()
 
             if not format_template and not custom_file_name:
                 if status_msg:
@@ -366,7 +392,12 @@ async def process_single_file_rename(client, user_id, message, target_chat_id=No
                 return
 
             if media_preference:
-                media_type = media_preference
+                media_type = media_preference.lower()
+            elif send_as_setting:
+                if file_name.endswith((".mp3", ".flac", ".wav", ".ogg")):
+                    media_type = "audio"
+                else:
+                    media_type = send_as_setting
             else:
                 if file_name.endswith((".mp4", ".mkv", ".avi", ".webm")):
                     media_type = "document"
@@ -490,6 +521,30 @@ async def process_single_file_rename(client, user_id, message, target_chat_id=No
                     except Exception as e:
                         logger.error(f"Failed to add metadata: {e}")
 
+                if auto_encode and (media_type in ["video", "document"] or file_name.endswith((".mp4", ".mkv", ".avi", ".webm"))):
+                    try:
+                        from Deng_Enxi.Plugins.encode import build_ffmpeg_command_from_settings
+                        encoded_output = os.path.join("processed", user_folder, f"encoded_{unique_prefix}_{new_file_name}")
+                        progress_file = os.path.join("processed", user_folder, f"prog_{unique_prefix}.txt")
+                        cmd_list = build_ffmpeg_command_from_settings(file_path, encoded_output, progress_file, user_settings)
+
+                        await msg.edit("⏳ Auto-encoding video with user settings...")
+                        process = await asyncio.create_subprocess_exec(
+                            *cmd_list,
+                            stdout=asyncio.subprocess.PIPE,
+                            stderr=asyncio.subprocess.PIPE
+                        )
+                        await process.communicate()
+                        if process.returncode == 0 and os.path.exists(encoded_output):
+                            file_path = encoded_output
+                            try:
+                                duration = await detect_duration(file_path)
+                                human_readable_duration = convert(duration) if duration > 0 else "N/A"
+                            except Exception:
+                                pass
+                    except Exception as e:
+                        logger.error(f"Auto-encode failed: {e}")
+
                 try:
                     await rexbots.col.update_one(
                         {"_id": user_id},
@@ -568,11 +623,12 @@ async def process_single_file_rename(client, user_id, message, target_chat_id=No
                         part_params = dict(common_upload_params)
                         if is_split:
                             part_params['caption'] = f"{caption}\n\n**Part {part_idx}/{len(parts)}**"
-                        if media_type == "document" or is_split:
+                        if is_split or send_as_setting == "document" or (media_type == "document" and send_as_setting != "video"):
                             sent_message = await client.send_document(document=part_path, **part_params)
-                        elif media_type == "video":
-                            if duration > 0:
-                                part_params['duration'] = int(duration)
+                        elif media_type == "video" or send_as_setting == "video":
+                            part_dur = await detect_duration(part_path) if os.path.exists(part_path) else duration
+                            if part_dur > 0:
+                                part_params['duration'] = int(part_dur)
                             sent_message = await client.send_video(video=part_path, **part_params)
                         elif media_type == "audio":
                             if duration > 0:
@@ -611,7 +667,7 @@ async def process_single_file_rename(client, user_id, message, target_chat_id=No
                             if media_type == "document" and sent_message.document:
                                 await client.send_document(chat_id=dump_channel, document=sent_message.document.file_id, thumb=ph_path, caption=dump_caption)
                             elif media_type == "video" and sent_message.video:
-                                await client.send_video(chat_id=dump_channel, video=sent_message.video.file_id, thumb=ph_path, caption=dump_caption)
+                                await client.send_video(chat_id=dump_channel, video=sent_message.video.file_id, thumb=ph_path, caption=dump_caption, duration=sent_message.video.duration)
                             elif media_type == "audio" and sent_message.audio:
                                 await client.send_audio(chat_id=dump_channel, audio=sent_message.audio.file_id, thumb=ph_path, caption=dump_caption)
                     except Exception as e:

@@ -7,7 +7,7 @@ from Deng_Enxi.Database.rename_db import rename_db
 rexbots = rename_db
 
 CRF_OPTIONS = [18, 20, 23, 25, 27, 28, 30]
-RES_OPTIONS = ["360p", "480p", "720p", "1080p"]
+RES_OPTIONS = ["480p", "720p", "1080p"]
 PRESET_OPTIONS = ["ultrafast", "superfast", "veryfast", "faster", "fast", "medium", "slow"]
 TUNE_OPTIONS = ["none", "film", "animation", "grain", "stillimage", "fastdecode", "zerolatency"]
 VCODEC_OPTIONS = ["libx264", "libx265", "copy"]

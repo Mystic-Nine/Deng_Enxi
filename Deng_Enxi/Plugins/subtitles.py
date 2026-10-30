@@ -119,6 +119,7 @@ async def hard_sub_cmd(client: Client, message: Message):
             parts = await split_file_if_needed(output_path)
             is_split = len(parts) > 1
 
+            from Deng_Enxi.Plugins.file_rename import detect_duration
             for part_idx, part_path in enumerate(parts, 1):
                 p_caption = f"Hardsubbed Video\n\n**Part {part_idx}/{len(parts)}**" if is_split else "Hardsubbed Video"
                 if is_split:
@@ -129,9 +130,11 @@ async def hard_sub_cmd(client: Client, message: Message):
                         progress_args=("Uploading", msg, u_time, "HardSub")
                     )
                 else:
+                    part_dur = await detect_duration(part_path) if os.path.exists(part_path) else 0
                     await message.reply_video(
                         video=part_path,
                         caption=p_caption,
+                        duration=int(part_dur) if part_dur > 0 else None,
                         progress=progress_for_pyrogram,
                         progress_args=("Uploading", msg, u_time, "HardSub")
                     )
