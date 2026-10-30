@@ -119,9 +119,14 @@ async def hard_sub_cmd(client: Client, message: Message):
             parts = await split_file_if_needed(output_path)
             is_split = len(parts) > 1
 
+            from Deng_Enxi.Database.rename_db import rename_db
+            rexbots = rename_db
+            user_settings = await rexbots.get_user_settings(user_id)
+            send_as_setting = user_settings.get("send_as", "Document").lower() if user_settings else "document"
+
             for part_idx, part_path in enumerate(parts, 1):
                 p_caption = f"Hardsubbed Video\n\n**Part {part_idx}/{len(parts)}**" if is_split else "Hardsubbed Video"
-                if is_split:
+                if send_as_setting == "document":
                     await message.reply_document(
                         document=part_path,
                         caption=p_caption,
@@ -242,14 +247,27 @@ async def soft_sub_cmd(client: Client, message: Message):
             parts = await split_file_if_needed(output_path)
             is_split = len(parts) > 1
 
+            from Deng_Enxi.Database.rename_db import rename_db
+            rexbots = rename_db
+            user_settings = await rexbots.get_user_settings(user_id)
+            send_as_setting = user_settings.get("send_as", "Document").lower() if user_settings else "document"
+
             for part_idx, part_path in enumerate(parts, 1):
                 p_caption = f"Softsubbed Video\n\n**Part {part_idx}/{len(parts)}**" if is_split else "Softsubbed Video"
-                await message.reply_document(
-                    document=part_path,
-                    caption=p_caption,
-                    progress=progress_for_pyrogram,
-                    progress_args=("Uploading", msg, u_time, "SoftSub")
-                )
+                if send_as_setting == "document":
+                    await message.reply_document(
+                        document=part_path,
+                        caption=p_caption,
+                        progress=progress_for_pyrogram,
+                        progress_args=("Uploading", msg, u_time, "SoftSub")
+                    )
+                else:
+                    await message.reply_video(
+                        video=part_path,
+                        caption=p_caption,
+                        progress=progress_for_pyrogram,
+                        progress_args=("Uploading", msg, u_time, "SoftSub")
+                    )
 
                 if is_split and part_path != output_path and os.path.exists(part_path):
                     try:

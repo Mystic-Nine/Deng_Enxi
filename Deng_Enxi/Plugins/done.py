@@ -129,21 +129,26 @@ async def process_merge(client, message, user_id):
                 parts = await split_file_if_needed(output_path)
                 is_split = len(parts) > 1
 
+                user_settings = await rexbots.get_user_settings(user_id)
+                send_as_setting = user_settings.get("send_as", "Document").lower() if user_settings else "document"
+
                 for part_idx, part_path in enumerate(parts, 1):
-                    if media_type == "video" and not is_split:
+                    caption = f"Part {part_idx}/{len(parts)}" if is_split else None
+                    if send_as_setting == "video" and media_type == "video":
                         await message.reply_video(
                             video=part_path,
+                            caption=caption,
                             progress=marge_progress_for_pyrogram,
                             progress_args=("Uploading", msg, time.time(), total_files, total_files)
                         )
-                    elif media_type == "audio" and not is_split:
+                    elif media_type == "audio":
                         await message.reply_audio(
                             audio=part_path,
+                            caption=caption,
                             progress=marge_progress_for_pyrogram,
                             progress_args=("Uploading", msg, time.time(), total_files, total_files)
                         )
                     else:
-                        caption = f"Part {part_idx}/{len(parts)}" if is_split else None
                         await message.reply_document(
                             document=part_path,
                             caption=caption,

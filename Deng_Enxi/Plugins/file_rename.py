@@ -578,9 +578,7 @@ async def process_single_file_rename(client, user_id, message, target_chat_id=No
                         part_params = dict(common_upload_params)
                         if is_split:
                             part_params['caption'] = f"{caption}\n\n**Part {part_idx}/{len(parts)}**"
-                        if media_type == "document" or is_split:
-                            sent_message = await client.send_document(document=part_path, **part_params)
-                        elif media_type == "video":
+                        if media_type == "video":
                             if duration > 0:
                                 part_params['duration'] = int(duration)
                             sent_message = await client.send_video(video=part_path, **part_params)
@@ -588,6 +586,8 @@ async def process_single_file_rename(client, user_id, message, target_chat_id=No
                             if duration > 0:
                                 part_params['duration'] = int(duration)
                             sent_message = await client.send_audio(audio=part_path, **part_params)
+                        else:
+                            sent_message = await client.send_document(document=part_path, **part_params)
 
                         if is_split and part_path != file_path and os.path.exists(part_path):
                             try:

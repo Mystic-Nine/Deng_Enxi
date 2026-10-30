@@ -231,9 +231,14 @@ async def encode_cmd(client: Client, message: Message):
             parts = await split_file_if_needed(output_path)
             is_split = len(parts) > 1
 
+            from Deng_Enxi.Database.rename_db import rename_db
+            rexbots = rename_db
+            user_settings = await rexbots.get_user_settings(user_id)
+            send_as_setting = user_settings.get("send_as", "Document").lower() if user_settings else "document"
+
             for part_idx, part_path in enumerate(parts, 1):
                 p_caption = f"{caption}\n\n**Part {part_idx}/{len(parts)}**" if is_split else caption
-                if is_split:
+                if send_as_setting == "document":
                     await message.reply_document(
                         document=part_path,
                         caption=p_caption,
