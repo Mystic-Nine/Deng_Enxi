@@ -239,12 +239,25 @@ async def extract_stream_callback(client: Client, callback_query: CallbackQuery)
 
         if os.path.exists(output_path):
             u_time = time.time()
-            await callback_query.message.reply_document(
-                document=output_path,
-                caption=f"Extracted stream index #{stream_index}",
-                progress=progress_for_pyrogram,
-                progress_args=("Uploading", msg, u_time, "Extract")
-            )
+            from Deng_Enxi.Database.rename_db import rename_db
+            rexbots = rename_db
+            user_settings = await rexbots.get_user_settings(target_user_id)
+            send_as_setting = user_settings.get("send_as", "Document").lower() if user_settings else "document"
+
+            if send_as_setting == "video" and output_path.lower().endswith((".mp4", ".mkv", ".avi", ".webm")):
+                await callback_query.message.reply_video(
+                    video=output_path,
+                    caption=f"Extracted stream index #{stream_index}",
+                    progress=progress_for_pyrogram,
+                    progress_args=("Uploading", msg, u_time, "Extract")
+                )
+            else:
+                await callback_query.message.reply_document(
+                    document=output_path,
+                    caption=f"Extracted stream index #{stream_index}",
+                    progress=progress_for_pyrogram,
+                    progress_args=("Uploading", msg, u_time, "Extract")
+                )
             await msg.delete()
         else:
             await msg.edit_text("Extraction failed: Output file not created.")

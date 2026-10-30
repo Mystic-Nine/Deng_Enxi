@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from Deng_Enxi.Functions.auto_rename_utils import convert
 
 
-class TestRenameDurationAndSettings(unittest.TestCase):
+class TestRenameDurationAndSettings(unittest.IsolatedAsyncioTestCase):
 
     def test_convert_time_formatting(self):
         # Verify convert function outputs HH:MM:SS
@@ -40,6 +40,37 @@ class TestRenameDurationAndSettings(unittest.TestCase):
         # Empty/None settings -> fallback
         self.assertEqual(get_media_preference_from_settings({}, "video"), "video")
         self.assertEqual(get_media_preference_from_settings(None, "video"), "video")
+
+    async def test_database_settings_sync(self):
+        from Deng_Enxi.Database.rename_db import Seishiro
+
+        with patch("motor.motor_asyncio.AsyncIOMotorClient") as mock_client:
+            db_instance = Seishiro("mongodb://localhost:27017", "test_db")
+            mock_col = AsyncMock()
+            db_instance.col = mock_col
+
+            # Case 1: user set media_preference to "video"
+            mock_col.find_one.return_value = {"_id": 123, "media_preference": "video"}
+            settings = await db_instance.get_user_settings(123)
+            self.assertEqual(settings["send_as"], "Video")
+            pref = await db_instance.get_media_preference(123)
+            self.assertEqual(pref, "video")
+
+            # Case 2: set_user_setting updates send_as to "Document"
+            await db_instance.set_user_setting(123, "send_as", "Document")
+            mock_col.update_one.assert_called_with(
+                {"_id": 123},
+                {"$set": {"user_settings.send_as": "Document", "media_preference": "document"}},
+                upsert=True
+            )
+
+            # Case 3: set_media_preference updates media_preference to "video"
+            await db_instance.set_media_preference(123, "video")
+            mock_col.update_one.assert_called_with(
+                {"_id": 123},
+                {"$set": {"media_preference": "video", "user_settings.send_as": "Video"}},
+                upsert=True
+            )
 
 
 if __name__ == "__main__":

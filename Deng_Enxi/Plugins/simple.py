@@ -26,7 +26,15 @@ async def simple_cmd(client: Client, message: Message):
             video_path = f"simple_{message.from_user.id}.mp4"
             await asyncio.get_event_loop().run_in_executor(executor, generate_video, video_path)
 
-            await message.reply_video(video=video_path)
+            from Deng_Enxi.Database.rename_db import rename_db
+            rexbots = rename_db
+            user_settings = await rexbots.get_user_settings(user_id)
+            send_as_setting = user_settings.get("send_as", "Document").lower() if user_settings else "document"
+
+            if send_as_setting == "document":
+                await message.reply_document(document=video_path)
+            else:
+                await message.reply_video(video=video_path)
             await msg.delete()
             if os.path.exists(video_path):
                 os.remove(video_path)

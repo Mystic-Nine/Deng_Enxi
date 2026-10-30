@@ -70,6 +70,10 @@ async def unzip_cmd(client: Client, message: Message):
             await msg.edit_text(f"Extracted {total_extracted} file(s). Uploading...")
 
             from Deng_Enxi.Functions.gdrive import is_gdrive_configured, upload_to_gdrive
+            from Deng_Enxi.Database.rename_db import rename_db
+            rexbots = rename_db
+            user_settings = await rexbots.get_user_settings(user_id)
+            send_as_setting = user_settings.get("send_as", "Document").lower() if user_settings else "document"
 
             for idx, file_path in enumerate(extracted_files, 1):
                 file_size = os.path.getsize(file_path)
@@ -92,12 +96,21 @@ async def unzip_cmd(client: Client, message: Message):
                     else:
                         caption = f"**File:** `{part_name}`"
 
-                    await message.reply_document(
-                        document=part_path,
-                        caption=caption,
-                        progress=progress_for_pyrogram,
-                        progress_args=("Uploading Extracted File", msg, u_start)
-                    )
+                    is_video_file = part_name.lower().endswith((".mp4", ".mkv", ".avi", ".webm"))
+                    if send_as_setting == "video" and is_video_file:
+                        await message.reply_video(
+                            video=part_path,
+                            caption=caption,
+                            progress=progress_for_pyrogram,
+                            progress_args=("Uploading Extracted File", msg, u_start)
+                        )
+                    else:
+                        await message.reply_document(
+                            document=part_path,
+                            caption=caption,
+                            progress=progress_for_pyrogram,
+                            progress_args=("Uploading Extracted File", msg, u_start)
+                        )
 
                     if is_split and part_path != file_path and os.path.exists(part_path):
                         try:

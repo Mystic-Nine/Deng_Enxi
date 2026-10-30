@@ -90,13 +90,29 @@ class Seishiro:
             'format_template': format_template}}, upsert=True)
 
     async def get_media_preference(self, user_id):
-        user = await self.col.find_one({'_id': int(user_id)})
-        return user.get('media_preference') if user and user.get(
-            'media_preference') else None
+        try:
+            user = await self.col.find_one({'_id': int(user_id)})
+            if user:
+                if user.get('media_preference'):
+                    return user.get('media_preference')
+                if 'user_settings' in user and isinstance(user['user_settings'], dict):
+                    send_as = user['user_settings'].get('send_as')
+                    if send_as:
+                        return send_as.lower()
+        except Exception as e:
+            logging.error(f'Error getting media preference for {user_id}: {e}')
+        return 'document'
 
     async def set_media_preference(self, user_id, media_preference):
-        await self.col.update_one({'_id': int(user_id)}, {'$set': {
-            'media_preference': media_preference}}, upsert=True)
+        send_as = media_preference.capitalize() if media_preference in ['document', 'video', 'audio'] else media_preference
+        await self.col.update_one(
+            {'_id': int(user_id)},
+            {'$set': {
+                'media_preference': media_preference,
+                'user_settings.send_as': send_as
+            }},
+            upsert=True
+        )
 
     async def get_gdrive_id(self, user_id):
         user = await self.col.find_one({'_id': int(user_id)})
@@ -138,18 +154,24 @@ class Seishiro:
         }
         try:
             user = await self.col.find_one({'_id': int(user_id)})
-            if user and 'user_settings' in user and isinstance(user['user_settings'], dict):
-                saved = user['user_settings']
-                defaults.update(saved)
+            if user:
+                if 'user_settings' in user and isinstance(user['user_settings'], dict):
+                    saved = user['user_settings']
+                    defaults.update(saved)
+                if ('user_settings' not in user or 'send_as' not in user.get('user_settings', {})) and user.get('media_preference'):
+                    defaults['send_as'] = user['media_preference'].capitalize()
         except Exception as e:
             logging.error(f'Error getting user settings for {user_id}: {e}')
         return defaults
 
     async def set_user_setting(self, user_id, setting_key, setting_value):
         try:
+            update_data = {f'user_settings.{setting_key}': setting_value}
+            if setting_key == "send_as":
+                update_data['media_preference'] = str(setting_value).lower()
             await self.col.update_one(
                 {'_id': int(user_id)},
-                {'$set': {f'user_settings.{setting_key}': setting_value}},
+                {'$set': update_data},
                 upsert=True
             )
         except Exception as e:
