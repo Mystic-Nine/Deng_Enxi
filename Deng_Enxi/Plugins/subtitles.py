@@ -6,7 +6,7 @@ from pyrogram import filters, Client
 from pyrogram.types import Message
 from Deng_Enxi import app
 from config import config
-from Deng_Enxi.Functions.auto_rename_utils import progress_for_pyrogram
+from Deng_Enxi.Functions.auto_rename_utils import progress_for_pyrogram, get_ffmpeg
 from Deng_Enxi.Functions.task_queue import task_queue
 
 async def resolve_video_and_subtitle(client: Client, message: Message):
@@ -87,9 +87,10 @@ async def hard_sub_cmd(client: Client, message: Message):
             escaped_sub_path = sub_path.replace("\\", "/").replace(":", "\\:").replace("'", "\\'")
 
             cmd = [
-                "ffmpeg", "-y",
+                get_ffmpeg(), "-y",
                 "-i", video_path,
                 "-vf", f"subtitles='{escaped_sub_path}'",
+                "-pix_fmt", "yuv420p",
                 "-c:a", "copy",
                 output_path
             ]
@@ -213,7 +214,7 @@ async def soft_sub_cmd(client: Client, message: Message):
             output_path = os.path.join(temp_dir, f"softsub_{message.from_user.id}.mkv")
 
             cmd = [
-                "ffmpeg", "-y",
+                get_ffmpeg(), "-y",
                 "-i", video_path,
                 "-i", sub_path,
                 "-c", "copy",
@@ -288,8 +289,14 @@ async def soft_sub_cmd(client: Client, message: Message):
 
 
 __module__ = "Subtitles"
-__help__ = """**Subtitle Commands**
+__help__ = """㊀ 𝖯𝗅𝗎𝗀𝗂𝗇 : 𝖲𝗎𝖻𝗍𝗂𝗍𝗅𝖾𝗌
+───────────────────────
 
-- `/hsub`: Hard sub a video with a subtitle file (reply to a video and send subtitle file).
-- `/ssub`: Soft sub a video with a subtitle file (reply to a video and send subtitle file).
+ ✧ /hsub : 𝖧𝖺𝗋𝖽 𝖲𝗎𝖻 𝖠 𝖵𝗂𝖽𝖾𝗈 𝖶𝗂𝗍𝗁 𝖠 𝖲𝗎𝖻𝗍𝗂𝗍𝗅𝖾 𝖥𝗂𝗅𝖾.
+ ✧ /ssub : 𝖲𝗈𝖿𝗍 𝖲𝗎𝖻 𝖠 𝖵𝗂𝖽𝖾𝗈 𝖶𝗂𝗍𝗁 𝖠 𝖲𝗎𝖻𝗍𝗂𝗍𝗅𝖾 𝖥𝗂𝗅𝖾.
+
+❐ 𝖭𝗈𝗍𝖾 : 𝖱𝖾𝗉𝗅𝗒 𝖳𝗈 𝖠 𝖵𝗂𝖽𝖾𝗈 𝖠𝗇𝖽 𝖲𝖾𝗇𝖽 𝖲𝗎𝖻𝗍𝗂𝗍𝗅𝖾 𝖥𝗂𝗅𝖾 𝖳𝗈 𝖬𝖾𝗋𝗀𝖾 𝖲𝗎𝖻𝗍𝗂𝗍𝗅𝖾𝗌.
+
+───────────────────────
+〶 𝖯𝗈𝗐𝖾𝗋𝖾𝖽 𝖡𝗒 𝖬𝗒𝗌𝗍𝗂𝖼 𝖭𝗂𝗇𝖾
 """

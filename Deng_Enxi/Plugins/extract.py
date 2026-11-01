@@ -9,7 +9,7 @@ from pyrogram import filters, Client
 from pyrogram.types import Message, InlineKeyboardMarkup, InlineKeyboardButton, CallbackQuery
 from Deng_Enxi import app
 from config import config
-from Deng_Enxi.Functions.auto_rename_utils import progress_for_pyrogram
+from Deng_Enxi.Functions.auto_rename_utils import progress_for_pyrogram, get_ffmpeg, get_ffprobe
 
 logger = logging.getLogger(__name__)
 
@@ -46,9 +46,38 @@ async def download_5mb_chunk(item, temp_dir, user_id):
 
 async def probe_file_streams(file_path):
     """Probes video, audio, and subtitle streams using ffprobe."""
-    ffprobe = shutil.which("ffprobe")
-    if not ffprobe:
-        raise Exception("ffprobe not found on system.")
+    ffprobe = get_ffprobe()
+    if not ffprobe or not shutil.which(ffprobe):
+        # Fallback to ffmpeg -i stream inspection if ffprobe is absent
+        ffmpeg_exe = get_ffmpeg()
+        if ffmpeg_exe:
+            process = await asyncio.create_subprocess_exec(
+                ffmpeg_exe, "-i", file_path,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE
+            )
+            _, stderr = await process.communicate()
+            err_text = stderr.decode(errors="ignore")
+            streams = []
+            for line in err_text.splitlines():
+                if "Stream #" in line:
+                    m = re.search(r"Stream #\d+:(\d+)(?:\[0x[0-9a-fA-F]+\])?(?:\((.*?)\))?:\s*([A-Za-z]+)", line)
+                    if m:
+                        idx_str, lang, codec_type = m.group(1), m.group(2) or "und", m.group(3).lower()
+                        codec_name = "unknown"
+                        parts = line.split(m.group(3), 1)
+                        if len(parts) > 1:
+                            codec_name = parts[1].strip().split()[0].split(",")[0].strip("():")
+                        tags = {"language": lang} if lang else {}
+                        streams.append({
+                            "index": int(idx_str),
+                            "codec_type": codec_type,
+                            "codec_name": codec_name,
+                            "tags": tags
+                        })
+            if streams:
+                return streams
+        raise Exception("Neither ffprobe nor ffmpeg found on system.")
 
     cmd = [
         ffprobe,
@@ -136,7 +165,7 @@ def build_extract_buttons(user_id, item_id, categorized_streams):
 
 async def extract_stream_from_item(item, stream_index, output_path, msg=None):
     """Extracts a specific stream from a file using ffmpeg."""
-    ffmpeg = shutil.which("ffmpeg")
+    ffmpeg = get_ffmpeg()
     if not ffmpeg:
         raise Exception("ffmpeg not found on system.")
 
@@ -273,8 +302,14 @@ async def extract_stream_callback(client: Client, callback_query: CallbackQuery)
 
 
 __module__ = "Extract"
-__help__ = """**Extract Commands**
+__help__ = """㊀ 𝖯𝗅𝗎𝗀𝗂𝗇 : 𝖤𝗑𝗍𝗋𝖺𝖼𝗍
+───────────────────────
 
-- `/extract`: Activate extract mode or reply to a file to add it to the extract queue.
-- `/done`: Inspect streams (video, audio, subtitles) of queued files and show extraction buttons.
+ ✧ /extract : 𝖠𝖼𝗍𝗂𝗏𝖺𝗍𝖾 𝖤𝗑𝗍𝗋𝖺𝖼𝗍 𝖬𝗈𝖽𝖾 𝖮𝗋 𝖱𝖾𝗉𝗅𝗒 𝖳𝗈 𝖠 𝖥𝗂𝗅𝖾 𝖳𝗈 𝖠𝖽𝖽 𝖳𝗈 𝖤𝗑𝗍𝗋𝖺𝖼𝗍 𝖰𝗎𝖾𝗎𝖾.
+ ✧ /done : 𝖨𝗇𝗌𝗉𝖾𝖼𝗍 𝖲𝗍𝗋𝖾𝖺𝗆𝗌 𝖵𝗂𝖽𝖾𝗈 𝖠𝗎𝖽𝗂𝗈 𝖲𝗎𝖻𝗍𝗂𝗍𝗅𝖾𝗌 𝖠𝗇𝖽 𝖲𝗁𝗈𝗐 𝖤𝗑𝗍𝗋𝖺𝖼𝗍𝗂𝗈𝗇 𝖡𝗎𝗍𝗍𝗈𝗇𝗌.
+
+❐ 𝖭𝗈𝗍𝖾 : 𝖤𝗑𝗍𝗋𝖺𝖼𝗍 𝖲𝗉𝖾𝖼𝗂𝖿𝗂𝖼 𝖲𝗍𝗋𝖾𝖺𝗆𝗌 𝖥𝗋𝗈𝗆 𝖸𝗈𝗎𝗋 𝖬𝖾𝖽𝗂𝖺 𝖥𝗂𝗅𝖾𝗌 𝖤𝖺𝗌𝗂𝗅𝗒.
+
+───────────────────────
+〶 𝖯𝗈𝗐𝖾𝗋𝖾𝖽 𝖡𝗒 𝖬𝗒𝗌𝗍𝗂𝖼 𝖭𝗂𝗇𝖾
 """

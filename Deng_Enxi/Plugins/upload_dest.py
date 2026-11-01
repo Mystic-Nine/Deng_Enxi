@@ -30,8 +30,13 @@ async def set_dest_cb(client: Client, query: CallbackQuery):
     await query.answer(f"Destination set to {dest}")
 
 __module__ = "Destination"
-__help__ = """**Upload Destination Command**
+__help__ = """㊀ 𝖯𝗅𝗎𝗀𝗂𝗇 : 𝖣𝖾𝗌𝗍𝗂𝗇𝖺𝗍𝗂𝗈𝗇
+───────────────────────
 
-- `/set_destination`: Choose your preferred upload destination (Telegram or Gofile).
-  Note: Files >4GB will automatically be uploaded to Gofile.
+ ✧ /set_destination : 𝖢𝗁𝗈𝗈𝗌𝖾 𝖸𝗈𝗎𝗋 𝖯𝗋𝖾𝖿𝖾𝗋𝗋𝖾𝖽 𝖴𝗉𝗅𝗈𝖺𝖽 𝖣𝖾𝗌𝗍𝗂𝗇𝖺𝗍𝗂𝗈𝗇 𝖳𝖾𝗅𝖾𝗀𝗋𝖺𝗆 𝖮𝗋 𝖦𝗈𝖿𝗂𝗅𝖾.
+
+❐ 𝖭𝗈𝗍𝖾 : 𝖥𝗂𝗅𝖾𝗌 𝖫𝖺𝗋𝗀𝖾𝗋 𝖳𝗁𝖺𝗇 4𝖦𝖡 𝖶𝗂𝗅𝗅 𝖠𝗎𝗍𝗈𝗆𝖺𝗍𝗂𝖼𝖺𝗅𝗅𝗒 𝖡𝖾 𝖴𝗉𝗅𝗈𝖺𝖽𝖾𝖽 𝖳𝗈 𝖦𝗈𝖿𝗂𝗅𝖾.
+
+───────────────────────
+〶 𝖯𝗈𝗐𝖾𝗋𝖾𝖽 𝖡𝗒 𝖬𝗒𝗌𝗍𝗂𝖼 𝖭𝗂𝗇𝖾
 """

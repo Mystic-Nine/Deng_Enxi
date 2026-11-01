@@ -28,7 +28,13 @@ async def queue_status_cmd(client: Client, message: Message):
     await message.reply_text("\n".join(lines))
 
 __module__ = "Task Queue"
-__help__ = """**Task Queue Commands**
+__help__ = """㊀ 𝖯𝗅𝗎𝗀𝗂𝗇 : 𝖳𝖺𝗌𝗄 𝖰𝗎𝖾𝗎𝖾
+───────────────────────
 
-- `/queue`: View currently active running task and tasks queued in line.
+ ✧ /queue : 𝖵𝗂𝖾𝗐 𝖢𝗎𝗋𝗋𝖾𝗇𝗍𝗅𝗒 𝖠𝖼𝗍𝗂𝗏𝖾 𝖱𝗎𝗇𝗇𝗂𝗇𝗀 𝖳𝖺𝗌𝗄 𝖠𝗇𝖽 𝖳𝖺𝗌𝗄𝗌 𝖰𝗎𝖾𝗎𝖾𝖽 𝖨𝗇 𝖫𝗂𝗇𝖾.
+
+❐ 𝖭𝗈𝗍𝖾 : 𝖬𝗈𝗇𝗂𝗍𝗈𝗋 𝖳𝗁𝖾 𝖯𝗋𝗈𝗀𝗋𝖾𝗌𝗌 𝖠𝗇𝖽 𝖰𝗎𝖾𝗎𝖾 𝖲𝗍𝖺𝗍𝗎𝗌 𝖮𝖿 𝖠𝗅𝗅 𝖡𝖺𝖼𝗄𝗀𝗋𝗈𝗎𝗇𝖽 𝖳𝖺𝗌𝗄𝗌.
+
+───────────────────────
+〶 𝖯𝗈𝗐𝖾𝗋𝖾𝖽 𝖡𝗒 𝖬𝗒𝗌𝗍𝗂𝖼 𝖭𝗂𝗇𝖾
 """

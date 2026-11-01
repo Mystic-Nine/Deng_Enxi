@@ -91,7 +91,14 @@ async def screenshot_cmd(client: Client, message: Message):
                         pass
 
 __module__ = "Screenshot"
-__help__ = """**Screenshot Commands**
+__help__ = """㊀ 𝖯𝗅𝗎𝗀𝗂𝗇 : 𝖲𝖼𝗋𝖾𝖾𝗇𝗌𝗁𝗈𝗍
+───────────────────────
 
-- `/ss` or `/screenshot`: Reply to a video/document to generate 10 screenshots.
+ ✧ /ss : 𝖱𝖾𝗉𝗅𝗒 𝖳𝗈 𝖠 𝖵𝗂𝖽𝖾𝗈 𝖣𝗈𝖼𝗎𝗆𝖾𝗇𝗍 𝖳𝗈 𝖦𝖾𝗇𝖾𝗋𝖺𝗍𝖾 10 𝖲𝖼𝗋𝖾𝖾𝗇𝗌𝗁𝗈𝗍𝗌.
+ ✧ /screenshot : 𝖱𝖾𝗉𝗅𝗒 𝖳𝗈 𝖠 𝖵𝗂𝖽𝖾𝗈 𝖣𝗈𝖼𝗎𝗆𝖾𝗇𝗍 𝖳𝗈 𝖦𝖾𝗇𝖾𝗋𝖺𝗍𝖾 10 𝖲𝖼𝗋𝖾𝖾𝗇𝗌𝗁𝗈𝗍𝗌.
+
+❐ 𝖭𝗈𝗍𝖾 : 𝖦𝖾𝗇𝖾𝗋𝖺𝗍𝖾𝗌 𝖧𝗂𝗀𝗁 𝖰𝗎𝖺𝗅𝗂𝗍𝗒 𝖲𝖼𝗋𝖾𝖾𝗇𝗌𝗁𝗈𝗍𝗌 𝖥𝗋𝗈𝗆 𝖸𝗈𝗎𝗋 𝖬𝖾𝖽𝗂𝖺.
+
+───────────────────────
+〶 𝖯𝗈𝗐𝖾𝗋𝖾𝖽 𝖡𝗒 𝖬𝗒𝗌𝗍𝗂𝖼 𝖭𝗂𝗇𝖾
 """

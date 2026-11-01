@@ -158,7 +158,14 @@ async def user_settings_callback(client: Client, callback_query: CallbackQuery):
 
 
 __module__ = "User Settings"
-__help__ = """**User Settings Commands**
+__help__ = """㊀ 𝖯𝗅𝗎𝗀𝗂𝗇 : 𝖴𝗌𝖾𝗋 𝖲𝖾𝗍𝗍𝗂𝗇𝗀𝗌
+───────────────────────
 
-- `/us` or `/usersettings`: View and configure your user options (CRF, Resolution, Preset, Tune, Video codec, Audio codec, Audio bitrate, Auto encode, Send as, Thumbnail).
+ ✧ /us : 𝖵𝗂𝖾𝗐 𝖠𝗇𝖽 𝖢𝗈𝗇𝖿𝗂𝗀𝗎𝗋𝖾 𝖸𝗈𝗎𝗋 𝖴𝗌𝖾𝗋 𝖮𝗉𝗍𝗂𝗈𝗇𝗌.
+ ✧ /usersettings : 𝖵𝗂𝖾𝗐 𝖠𝗇𝖽 𝖢𝗈𝗇𝖿𝗂𝗀𝗎𝗋𝖾 𝖸𝗈𝗎𝗋 𝖴𝗌𝖾𝗋 𝖮𝗉𝗍𝗂𝗈𝗇𝗌.
+
+❐ 𝖭𝗈𝗍𝖾 : 𝖢𝗈𝗇𝖿𝗂𝗀𝗎𝗋𝖾 𝖢𝖱𝖥 𝖱𝖾𝗌𝗈𝗅𝗎𝗍𝗂𝗈𝗇 𝖯𝗋𝖾𝗌𝖾𝗍 𝖳𝗎𝗇𝖾 𝖢𝗈𝖽𝖾𝖼𝗌 𝖠𝗎𝗍𝗈 𝖤𝗇𝖼𝗈𝖽𝖾 𝖠𝗇𝖽 𝖲𝖾𝗇𝖽 𝖠𝗌.
+
+───────────────────────
+〶 𝖯𝗈𝗐𝖾𝗋𝖾𝖽 𝖡𝗒 𝖬𝗒𝗌𝗍𝗂𝖼 𝖭𝗂𝗇𝖾
 """

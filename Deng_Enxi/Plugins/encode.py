@@ -8,7 +8,7 @@ from pyrogram import filters, Client
 from pyrogram.types import Message
 from Deng_Enxi import app
 from config import config
-from Deng_Enxi.Functions.auto_rename_utils import progress_for_pyrogram
+from Deng_Enxi.Functions.auto_rename_utils import progress_for_pyrogram, get_ffmpeg, get_ffprobe
 from Deng_Enxi.Functions.task_queue import task_queue
 
 
@@ -35,8 +35,8 @@ def extract_media(message: Message):
 
 
 async def get_video_duration(file_path: str) -> float:
-    ffprobe = shutil.which("ffprobe")
-    if ffprobe:
+    ffprobe = get_ffprobe()
+    if ffprobe and shutil.which(ffprobe):
         cmd = [
             ffprobe,
             "-v", "quiet",
@@ -55,6 +55,27 @@ async def get_video_duration(file_path: str) -> float:
             duration = float(info.get("format", {}).get("duration", 0))
             if duration > 0:
                 return duration
+        except Exception:
+            pass
+
+    # Fallback to ffmpeg -i inspection
+    ffmpeg_exe = get_ffmpeg()
+    if ffmpeg_exe:
+        try:
+            process = await asyncio.create_subprocess_exec(
+                ffmpeg_exe, "-i", file_path,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE
+            )
+            _, stderr = await process.communicate()
+            err_text = stderr.decode(errors="ignore")
+            import re
+            m = re.search(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)", err_text)
+            if m:
+                h, m, s = m.groups()
+                dur = int(h) * 3600 + int(m) * 60 + float(s)
+                if dur > 0:
+                    return dur
         except Exception:
             pass
 
@@ -190,6 +211,8 @@ async def encode_cmd(client: Client, message: Message):
             template = get_ffcode_template(quality)
             cmd_str = template.format(input_path, progress_file, output_path)
             cmd_list = shlex.split(cmd_str)
+            if cmd_list and cmd_list[0] == "ffmpeg":
+                cmd_list[0] = get_ffmpeg()
 
             e_time = time.time()
             process = await asyncio.create_subprocess_exec(
@@ -272,13 +295,17 @@ async def encode_cmd(client: Client, message: Message):
 
 
 __module__ = "Encode"
-__help__ = """**Video Encoding Commands**
+__help__ = """㊀ 𝖯𝗅𝗎𝗀𝗂𝗇 : 𝖤𝗇𝖼𝗈𝖽𝖾
+───────────────────────
 
-- `/1080p`: Encode video to 1080p resolution.
-- `/720p`: Encode video to 720p resolution.
-- `/480p`: Encode video to 480p resolution.
-- `/360p`: Encode video to 360p resolution.
-- `/encode [quality]`: Encode video to target resolution (default: 720p).
+ ✧ /1080p : 𝖤𝗇𝖼𝗈𝖽𝖾 𝖵𝗂𝖽𝖾𝗈 𝖳𝗈 1080𝗉 𝖱𝖾𝗌𝗈𝗅𝗎𝗍𝗂𝗈𝗇.
+ ✧ /720p : 𝖤𝗇𝖼𝗈𝖽𝖾 𝖵𝗂𝖽𝖾𝗈 𝖳𝗈 720𝗉 𝖱𝖾𝗌𝗈𝗅𝗎𝗍𝗂𝗈𝗇.
+ ✧ /480p : 𝖤𝗇𝖼𝗈𝖽𝖾 𝖵𝗂𝖽𝖾𝗈 𝖳𝗈 480𝗉 𝖱𝖾𝗌𝗈𝗅𝗎𝗍𝗂𝗈𝗇.
+ ✧ /360p : 𝖤𝗇𝖼𝗈𝖽𝖾 𝖵𝗂𝖽𝖾𝗈 𝖳𝗈 360𝗉 𝖱𝖾𝗌𝗈𝗅𝗎𝗍𝗂𝗈𝗇.
+ ✧ /encode : 𝖤𝗇𝖼𝗈𝖽𝖾 𝖵𝗂𝖽𝖾𝗈 𝖳𝗈 𝖳𝖺𝗋𝗀𝖾𝗍 𝖱𝖾𝗌𝗈𝗅𝗎𝗍𝗂𝗈𝗇 𝖣𝖾𝖿𝖺𝗎𝗅𝗍 720𝗉.
 
-**Usage:** Reply to a video/file message with any of the above commands.
+❐ 𝖭𝗈𝗍𝖾 : 𝖱𝖾𝗉𝗅𝗒 𝖳𝗈 𝖠 𝖵𝗂𝖽𝖾𝗈 𝖮𝗋 𝖥𝗂𝗅𝖾 𝖬𝖾𝗌𝗌𝖺𝗀𝖾 𝖶𝗂𝗍𝗁 𝖠𝗇𝗒 𝖮𝖿 𝖳𝗁𝖾 𝖠𝖻𝗈𝗏𝖾 𝖢𝗈𝗆𝗆𝖺𝗇𝖽𝗌.
+
+───────────────────────
+〶 𝖯𝗈𝗐𝖾𝗋𝖾𝖽 𝖡𝗒 𝖬𝗒𝗌𝗍𝗂𝖼 𝖭𝗂𝗇𝖾
 """

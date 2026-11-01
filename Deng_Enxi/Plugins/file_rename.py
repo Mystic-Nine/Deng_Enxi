@@ -11,7 +11,13 @@ from PIL import Image
 from pyrogram import filters
 from pyrogram.types import Message, InlineKeyboardButton, InlineKeyboardMarkup
 from concurrent.futures import ThreadPoolExecutor
-from Deng_Enxi.Functions.auto_rename_utils import progress_for_pyrogram, humanbytes, convert
+from Deng_Enxi.Functions.auto_rename_utils import (
+    progress_for_pyrogram,
+    humanbytes,
+    convert,
+    get_ffmpeg,
+    get_ffprobe,
+)
 from Deng_Enxi.Plugins.marge import user_sessions as marge_sessions
 from Deng_Enxi.Database.rename_db import rename_db
 from Deng_Enxi.Database.metadata_db import metadata_db
@@ -81,35 +87,50 @@ def detect_quality(file_name):
     return quality_order.get(match.group(1).lower(), 7) if match else 7
 
 async def detect_duration(file_path):
-    """Detect the duration of a video or audio file using ffprobe."""
-    ffprobe = shutil.which('ffprobe')
-    if not ffprobe:
-        logger.error("ffprobe not found in PATH")
-        raise RuntimeError("ffprobe not found in PATH")
+    """Detect the duration of a video or audio file using ffprobe or ffmpeg."""
+    ffprobe = get_ffprobe()
+    if ffprobe and shutil.which(ffprobe):
+        cmd = [
+            ffprobe,
+            '-v', 'quiet',
+            '-print_format', 'json',
+            '-show_format',
+            file_path
+        ]
+        try:
+            process = await asyncio.create_subprocess_exec(
+                *cmd,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE
+            )
+            stdout, stderr = await process.communicate()
+            info = json.loads(stdout)
+            format_info = info.get('format', {})
+            duration = float(format_info.get('duration', 0))
+            if duration > 0:
+                return duration
+        except Exception as e:
+            logger.error(f"Duration detection error: {e}")
 
-    cmd = [
-        ffprobe,
-        '-v', 'quiet',
-        '-print_format', 'json',
-        '-show_format',
-        file_path
-    ]
+    # Fallback using ffmpeg -i inspection
+    ffmpeg_exe = get_ffmpeg()
+    if ffmpeg_exe:
+        try:
+            process = await asyncio.create_subprocess_exec(
+                ffmpeg_exe, '-i', file_path,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE
+            )
+            _, stderr = await process.communicate()
+            err_text = stderr.decode(errors='ignore')
+            m = re.search(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)", err_text)
+            if m:
+                h, m, s = m.groups()
+                return int(h) * 3600 + int(m) * 60 + float(s)
+        except Exception as e:
+            logger.error(f"FFmpeg duration detection error: {e}")
 
-    process = await asyncio.create_subprocess_exec(
-        *cmd,
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE
-    )
-    stdout, stderr = await process.communicate()
-
-    try:
-        info = json.loads(stdout)
-        format_info = info.get('format', {})
-        duration = float(format_info.get('duration', 0))
-        return duration
-    except Exception as e:
-        logger.error(f"Duration detection error: {e}")
-        return 0
+    return 0
 
 def extract_episode_number(filename):
     if not filename:
@@ -786,7 +807,7 @@ async def manual_rename_command(client, message: Message):
         logger.error(f"Error in manual rename: {e}")
 
 async def add_metadata(input_path, output_path, user_id):
-    ffmpeg_cmd = shutil.which('ffmpeg')
+    ffmpeg_cmd = get_ffmpeg()
     if not ffmpeg_cmd:
         raise RuntimeError("FFmpeg not found in PATH")
 
@@ -830,7 +851,7 @@ async def add_metadata(input_path, output_path, user_id):
 
 async def convert_to_mkv(input_path, output_path, user_id):
     """Convert video file to MKV format"""
-    ffmpeg_cmd = shutil.which('ffmpeg')
+    ffmpeg_cmd = get_ffmpeg()
     if not ffmpeg_cmd:
         raise RuntimeError("FFmpeg not found in PATH")
 

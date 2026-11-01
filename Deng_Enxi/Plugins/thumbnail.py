@@ -29,8 +29,14 @@ async def del_thumb(client: Client, message: Message):
         await message.reply_text(f"Failed to delete thumbnail: {e}")
 
 __module__ = "Thumbnail"
-__help__ = """**Thumbnail Commands**
+__help__ = """㊀ 𝖯𝗅𝗎𝗀𝗂𝗇 : 𝖳𝗁𝗎𝗆𝖻𝗇𝖺𝗂𝗅
+───────────────────────
 
-- `/set_thumb`: Reply to a photo to set it as a thumbnail.
-- `/del_thumb`: Delete the saved thumbnail.
+ ✧ /set_thumb : 𝖱𝖾𝗉𝗅𝗒 𝖳𝗈 𝖠 𝖯𝗁𝗈𝗍𝗈 𝖳𝗈 𝖲𝖾𝗍 𝖨𝗍 𝖠𝗌 𝖠 𝖳𝗁𝗎𝗆𝖻𝗇𝖺𝗂𝗅.
+ ✧ /del_thumb : 𝖣𝖾𝗅𝖾𝗍𝖾 𝖳𝗁𝖾 𝖲𝖺𝗏𝖾𝖽 𝖳𝗁𝗎𝗆𝖻𝗇𝖺𝗂𝗅.
+
+❐ 𝖭𝗈𝗍𝖾 : 𝖲𝖾𝗍 𝖢𝗎𝗌𝗍𝗈𝗆 𝖳𝗁𝗎𝗆𝖻𝗇𝖺𝗂𝗅 𝖥𝗈𝗋 𝖸𝗈𝗎𝗋 𝖴𝗉𝗅𝗈𝖺𝖽𝗌 𝖠𝗇𝖽 𝖱𝖾𝗇𝖺𝗆𝖾𝖽 𝖥𝗂𝗅𝖾𝗌.
+
+───────────────────────
+〶 𝖯𝗈𝗐𝖾𝗋𝖾𝖽 𝖡𝗒 𝖬𝗒𝗌𝗍𝗂𝖼 𝖭𝗂𝗇𝖾
 """

@@ -12,9 +12,15 @@ logger = logging.getLogger(__name__)
 dev_states = {}
 
 __module__ = "Dev Settings"
-__help__ = """**Dev Commands**
+__help__ = """㊀ 𝖯𝗅𝗎𝗀𝗂𝗇 : 𝖣𝖾𝗏 𝖲𝖾𝗍𝗍𝗂𝗇𝗀𝗌
+───────────────────────
 
-- `/dev`: Manage token.pickle and Google Drive ID configuration.
+ ✧ /dev : 𝖬𝖺𝗇𝖺𝗀𝖾 𝖳𝗈𝗄𝖾𝗇 𝖯𝗂𝖼𝗄𝗅𝖾 𝖠𝗇𝖽 𝖦𝗈𝗈𝗀𝗅𝖾 𝖣𝗋𝗂𝗏𝖾 𝖨𝖣 𝖢𝗈𝗇𝖿𝗂𝗀𝗎𝗋𝖺𝗍𝗂𝗈𝗇.
+
+❐ 𝖭𝗈𝗍𝖾 : 𝖣𝖾𝗏𝖾𝗅𝗈𝗉𝖾𝗋 𝖢𝗈𝗆𝗆𝖺𝗇𝖽𝗌 𝖥𝗈𝗋 𝖬𝖺𝗇𝖺𝗀𝗂𝗇𝗀 𝖡𝗈𝗍 𝖲𝗍𝗈𝗋𝖺𝗀𝖾 𝖠𝗇𝖽 𝖳𝗈𝗄𝖾𝗇𝗌.
+
+───────────────────────
+〶 𝖯𝗈𝗐𝖾𝗋𝖾𝖽 𝖡𝗒 𝖬𝗒𝗌𝗍𝗂𝖼 𝖭𝗂𝗇𝖾
 """
 
 @app.on_message(filters.private & filters.command("dev"))

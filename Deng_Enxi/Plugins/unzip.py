@@ -134,7 +134,13 @@ async def unzip_cmd(client: Client, message: Message):
                     pass
 
 __module__ = "Unzip"
-__help__ = """**Unzip Command**
+__help__ = """㊀ 𝖯𝗅𝗎𝗀𝗂𝗇 : 𝖴𝗇𝗓𝗂𝗉
+───────────────────────
 
-- `/unzip`: Reply to a zip file to extract and upload all contents.
+ ✧ /unzip : 𝖱𝖾𝗉𝗅𝗒 𝖳𝗈 𝖠 𝖹𝗂𝗉 𝖥𝗂𝗅𝖾 𝖳𝗈 𝖤𝗑𝗍𝗋𝖺𝖼𝗍 𝖠𝗇𝖽 𝖴𝗉𝗅𝗈𝖺𝖽 𝖠𝗅𝗅 𝖢𝗈𝗇𝗍𝖾𝗇𝗍𝗌.
+
+❐ 𝖭𝗈𝗍𝖾 : 𝖠𝗎𝗍𝗈𝗆𝖺𝗍𝗂𝖼𝖺𝗅𝗅𝗒 𝖤𝗑𝗍𝗋𝖺𝖼𝗍𝗌 𝖠𝗋𝖼𝗁𝗂𝗏𝖾𝗌 𝖠𝗇𝖽 𝖴𝗉𝗅𝗈𝖺𝖽𝗌 𝖢𝗈𝗇𝗍𝖺𝗂𝗇𝖾𝖽 𝖥𝗂𝗅𝖾𝗌.
+
+───────────────────────
+〶 𝖯𝗈𝗐𝖾𝗋𝖾𝖽 𝖡𝗒 𝖬𝗒𝗌𝗍𝗂𝖼 𝖭𝗂𝗇𝖾
 """
