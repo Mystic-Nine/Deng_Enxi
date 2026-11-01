@@ -28,8 +28,14 @@ async def zip_cmd(client: Client, message: Message):
     )
 
 __module__ = "Zip"
-__help__ = """**Zip Commands**
+__help__ = """㊀ 𝖯𝗅𝗎𝗀𝗂𝗇 : 𝖹𝗂𝗉
+───────────────────────
 
-- `/zip`: Activate zip mode or reply to a file to add it to the zip queue.
-- `/done`: Process the queued files for zipping.
+ ✧ /zip : 𝖠𝖼𝗍𝗂𝗏𝖺𝗍𝖾 𝖹𝗂𝗉 𝖬𝗈𝖽𝖾 𝖮𝗋 𝖱𝖾𝗉𝗅𝗒 𝖳𝗈 𝖠 𝖥𝗂𝗅𝖾 𝖳𝗈 𝖠𝖽𝖽 𝖳𝗈 𝖹𝗂𝗉 𝖰𝗎𝖾𝗎𝖾.
+ ✧ /done : 𝖯𝗋𝗈𝖼𝖾𝗌𝗌 𝖳𝗁𝖾 𝖰𝗎𝖾𝗎𝖾𝖽 𝖥𝗂𝗅𝖾𝗌 𝖥𝗈𝗋 𝖹𝗂𝗉𝗉𝗂𝗇𝗀.
+
+❐ 𝖭𝗈𝗍𝖾 : 𝖢𝗈𝗆𝗉𝗋𝖾𝗌𝗌 𝖬𝗎𝗅𝗍𝗂𝗉𝗅𝖾 𝖥𝗂𝗅𝖾𝗌 𝖨𝗇𝗍𝗈 𝖠 𝖲𝗂𝗇𝗀𝗅𝖾 𝖹𝗂𝗉 𝖠𝗋𝖼𝗁𝗂𝗏𝖾.
+
+───────────────────────
+〶 𝖯𝗈𝗐𝖾𝗋𝖾𝖽 𝖡𝗒 𝖬𝗒𝗌𝗍𝗂𝖼 𝖭𝗂𝗇𝖾
 """

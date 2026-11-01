@@ -2,7 +2,7 @@ from pyrogram import Client, filters
 from pyrogram.types import Message
 from Deng_Enxi import app
 from config import Config
-from Deng_Enxi.Functions.auto_rename_utils import progress_for_pyrogram
+from Deng_Enxi.Functions.auto_rename_utils import progress_for_pyrogram, get_ffmpeg
 from Deng_Enxi.Functions.task_queue import task_queue
 import os
 import time
@@ -56,7 +56,7 @@ async def trim_video(client: Client, message: Message):
 
             await sts.edit_text(f"Trimming video from {start_time_str} to {end_time_str}...")
 
-            cmd = ['ffmpeg', '-y', '-i', file_path, '-ss', start_time_str, '-to', end_time_str, '-c', 'copy', output_path]
+            cmd = [get_ffmpeg(), '-y', '-i', file_path, '-ss', start_time_str, '-to', end_time_str, '-c', 'copy', output_path]
 
             process = await asyncio.create_subprocess_exec(
                 *cmd,
@@ -124,7 +124,13 @@ async def trim_video(client: Client, message: Message):
                 os.remove(output_path)
 
 __module__ = "Trim"
-__help__ = """**Trim Command**
+__help__ = """㊀ 𝖯𝗅𝗎𝗀𝗂𝗇 : 𝖳𝗋𝗂𝗆
+───────────────────────
 
-- `/trim [start_time] [end_time]`: Reply to a video to trim it. Format time as HH:MM:SS or seconds (e.g., /trim 00:00:10 00:00:20 or /trim 10 20).
+ ✧ /trim : 𝖱𝖾𝗉𝗅𝗒 𝖳𝗈 𝖠 𝖵𝗂𝖽𝖾𝗈 𝖳𝗈 𝖳𝗋𝗂𝗆 𝖨𝗍 𝖶𝗂𝗍𝗁 𝖲𝗍𝖺𝗋𝗍 𝖠𝗇𝖽 𝖤𝗇𝖽 𝖳𝗂𝗆𝖾.
+
+❐ 𝖭𝗈𝗍𝖾 : 𝖥𝗈𝗋𝗆𝖺𝗍 𝖳𝗂𝗆𝖾 𝖠𝗌 𝖧𝖧 𝖬𝖬 𝖲𝖲 𝖮𝗋 𝖲𝖾𝖼𝗈𝗇𝖽𝗌 𝖤𝗑𝖺𝗆𝗉𝗅𝖾 /𝗍𝗋𝗂𝗆 00 00 10 00 00 20.
+
+───────────────────────
+〶 𝖯𝗈𝗐𝖾𝗋𝖾𝖽 𝖡𝗒 𝖬𝗒𝗌𝗍𝗂𝖼 𝖭𝗂𝗇𝖾
 """

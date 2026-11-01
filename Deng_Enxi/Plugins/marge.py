@@ -28,8 +28,14 @@ async def marge_cmd(client: Client, message: Message):
     )
 
 __module__ = "Marge"
-__help__ = """**Marge Commands**
+__help__ = """㊀ 𝖯𝗅𝗎𝗀𝗂𝗇 : 𝖬𝖺𝗋𝗀𝖾
+───────────────────────
 
-- `/marge`: Activate merge mode or reply to a file to add it to the merge queue.
-- `/done`: Process the queued files for merging.
+ ✧ /marge : 𝖠𝖼𝗍𝗂𝗏𝖺𝗍𝖾 𝖬𝖾𝗋𝗀𝖾 𝖬𝗈𝖽𝖾 𝖮𝗋 𝖱𝖾𝗉𝗅𝗒 𝖳𝗈 𝖠 𝖥𝗂𝗅𝖾 𝖳𝗈 𝖠𝖽𝖽 𝖳𝗈 𝖬𝖾𝗋𝗀𝖾 𝖰𝗎𝖾𝗎𝖾.
+ ✧ /done : 𝖯𝗋𝗈𝖼𝖾𝗌𝗌 𝖳𝗁𝖾 𝖰𝗎𝖾𝗎𝖾𝖽 𝖥𝗂𝗅𝖾𝗌 𝖥𝗈𝗋 𝖬𝖾𝗋𝗀𝗂𝗇𝗀.
+
+❐ 𝖭𝗈𝗍𝖾 : 𝖬𝖾𝗋𝗀𝖾 𝖬𝗎𝗅𝗍𝗂𝗉𝗅𝖾 𝖵𝗂𝖽𝖾𝗈 𝖥𝗂𝗅𝖾𝗌 𝖨𝗇𝗍𝗈 𝖠 𝖲𝗂𝗇𝗀𝗅𝖾 𝖵𝗂𝖽𝖾𝗈 𝖲𝖾𝗊𝗎𝖾𝗇𝖼𝖾.
+
+───────────────────────
+〶 𝖯𝗈𝗐𝖾𝗋𝖾𝖽 𝖡𝗒 𝖬𝗒𝗌𝗍𝗂𝖼 𝖭𝗂𝗇𝖾
 """

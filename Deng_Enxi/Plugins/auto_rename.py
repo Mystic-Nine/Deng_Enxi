@@ -192,8 +192,14 @@ async def handle_media_selection(client, callback_query):
     await callback_query.message.edit_text(f"**Media preference set to:** {media_type} ✅")
 
 __module__ = "Auto Rename"
-__help__ = """**Auto Rename Commands**
+__help__ = """㊀ 𝖯𝗅𝗎𝗀𝗂𝗇 : 𝖠𝗎𝗍𝗈 𝖱𝖾𝗇𝖺𝗆𝖾
+───────────────────────
 
-- `/autorename`: Auto rename your files.
-- `/metadata`: Commands to turn on off metadata.
+ ✧ /autorename : 𝖠𝗎𝗍𝗈 𝖱𝖾𝗇𝖺𝗆𝖾 𝖸𝗈𝗎𝗋 𝖥𝗂𝗅𝖾𝗌.
+ ✧ /metadata : 𝖢𝗈𝗆𝗆𝖺𝗇𝖽𝗌 𝖳𝗈 𝖳𝗎𝗋𝗇 𝖮𝗇 𝖮𝖿𝖿 𝖬𝖾𝗍𝖺𝖽𝖺𝗍𝖺.
+
+❐ 𝖭𝗈𝗍𝖾 : 𝖠𝗎𝗍𝗈𝗆𝖺𝗍𝗂𝖼𝖺𝗅𝗅𝗒 𝖱𝖾𝗇𝖺𝗆𝖾𝗌 𝖴𝗉𝗅𝗈𝖺𝖽𝖾𝖽 𝖥𝗂𝗅𝖾𝗌 𝖠𝖼𝖼𝗈𝗋𝖽𝗂𝗇𝗀 𝖳𝗈 𝖸𝗈𝗎𝗋 𝖢𝗈𝗇𝖿𝗂𝗀𝗎𝗋𝖾𝖽 𝖥𝗈𝗋𝗆𝖺𝗍.
+
+───────────────────────
+〶 𝖯𝗈𝗐𝖾𝗋𝖾𝖽 𝖡𝗒 𝖬𝗒𝗌𝗍𝗂𝖼 𝖭𝗂𝗇𝖾
 """

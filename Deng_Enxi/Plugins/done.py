@@ -7,6 +7,7 @@ from pyrogram.types import Message
 from Deng_Enxi import app
 from config import config
 from Deng_Enxi.Functions.task_queue import task_queue
+from Deng_Enxi.Functions.auto_rename_utils import get_ffmpeg
 
 from Deng_Enxi.Plugins.marge import user_sessions as marge_sessions
 from Deng_Enxi.Plugins.zip import zip_sessions
@@ -20,7 +21,7 @@ async def run_ffmpeg_concat(files, output_path, user_id):
             f.write(f"file '{safe_file}'\n")
 
     cmd = [
-        "ffmpeg", "-f", "concat", "-safe", "0", "-i", concat_file_path,
+        get_ffmpeg(), "-f", "concat", "-safe", "0", "-i", concat_file_path,
         "-c", "copy", output_path, "-y"
     ]
     process = await asyncio.create_subprocess_exec(
@@ -378,7 +379,13 @@ async def done_cmd(client: Client, message: Message):
     await message.reply_text("Your queue is empty. Reply to a file with /marge, /zip, or /extract to add files to the queue.")
 
 __module__ = "Done"
-__help__ = """**Done Command**
+__help__ = """㊀ 𝖯𝗅𝗎𝗀𝗂𝗇 : 𝖣𝗈𝗇𝖾
+───────────────────────
 
-- `/done`: Process the queued files for merging, zipping, or extracting.
+ ✧ /done : 𝖯𝗋𝗈𝖼𝖾𝗌𝗌 𝖳𝗁𝖾 𝖰𝗎𝖾𝗎𝖾𝖽 𝖥𝗂𝗅𝖾𝗌 𝖥𝗈𝗋 𝖬𝖾𝗋𝗀𝗂𝗇𝗀 𝖹𝗂𝗉𝗉𝗂𝗇𝗀 𝖮𝗋 𝖤𝗑𝗍𝗋𝖺𝖼𝗍𝗂𝗇𝗀.
+
+❐ 𝖭𝗈𝗍𝖾 : 𝖴𝗌𝖾 𝖳𝗁𝗂𝗌 𝖠𝖿𝗍𝖾𝗋 𝖰𝗎𝖾𝗎𝗂𝗇𝗀 𝖥𝗂𝗅𝖾𝗌 𝖨𝗇 𝖬𝖾𝗋𝗀𝖾 𝖹𝗂𝗉 𝖮𝗋 𝖤𝗑𝗍𝗋𝖺𝖼𝗍 𝖬𝗈𝖽𝖾𝗌.
+
+───────────────────────
+〶 𝖯𝗈𝗐𝖾𝗋𝖾𝖽 𝖡𝗒 𝖬𝗒𝗌𝗍𝗂𝖼 𝖭𝗂𝗇𝖾
 """

@@ -1,8 +1,39 @@
-import math, time
+import os, math, time, shutil
 from datetime import datetime
 from pytz import timezone
 from config import config
 from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+
+
+def get_ffmpeg() -> str:
+    """Finds the ffmpeg executable on PATH or via imageio_ffmpeg fallback."""
+    exe = shutil.which("ffmpeg")
+    if exe:
+        return exe
+    try:
+        import imageio_ffmpeg
+        exe = imageio_ffmpeg.get_ffmpeg_exe()
+        if exe and os.path.exists(exe):
+            return exe
+    except Exception:
+        pass
+    return "ffmpeg"
+
+
+def get_ffprobe() -> str:
+    """Finds the ffprobe executable on PATH or in the same dir as ffmpeg."""
+    exe = shutil.which("ffprobe")
+    if exe:
+        return exe
+    try:
+        ffmpeg_exe = get_ffmpeg()
+        if ffmpeg_exe and os.path.isabs(ffmpeg_exe):
+            probe_cand = os.path.join(os.path.dirname(ffmpeg_exe), "ffprobe")
+            if os.path.exists(probe_cand):
+                return probe_cand
+    except Exception:
+        pass
+    return "ffprobe"
 
 
 async def styled_progress_for_pyrogram(current, total, ud_type, message, start, current_count=1, total_count=1, mode="Autorename", header_title=None):

@@ -35,7 +35,13 @@ async def gofiile_cmd(client: Client, message: Message):
                 os.remove(file_path)
 
 __module__ = "Gofiile"
-__help__ = """**Gofiile Command**
+__help__ = """㊀ 𝖯𝗅𝗎𝗀𝗂𝗇 : 𝖦𝗈𝖿𝗂𝗅𝖾
+───────────────────────
 
-- `/gofiile`: Reply to a file to upload it to Gofiile.
+ ✧ /gofiile : 𝖱𝖾𝗉𝗅𝗒 𝖳𝗈 𝖠 𝖥𝗂𝗅𝖾 𝖳𝗈 𝖴𝗉𝗅𝗈𝖺𝖽 𝖨𝗍 𝖳𝗈 𝖦𝗈𝖿𝗂𝗅𝖾.
+
+❐ 𝖭𝗈𝗍𝖾 : 𝖥𝖺𝗌𝗍 𝖣𝗂𝗋𝖾𝖼𝗍 𝖣𝗈𝗐𝗇𝗅𝗈𝖺𝖽 𝖫𝗂𝗇𝗄𝗌 𝖦𝖾𝗇𝖾𝗋𝖺𝗍𝖾𝖽 𝖵𝗂𝖺 𝖦𝗈𝖿𝗂𝗅𝖾.
+
+───────────────────────
+〶 𝖯𝗈𝗐𝖾𝗋𝖾𝖽 𝖡𝗒 𝖬𝗒𝗌𝗍𝗂𝖼 𝖭𝗂𝗇𝖾
 """
