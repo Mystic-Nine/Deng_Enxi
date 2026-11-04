@@ -6,6 +6,7 @@ from Deng_Enxi import app
 from config import config
 from Deng_Enxi.Functions.task_queue import task_queue
 from concurrent.futures import ThreadPoolExecutor
+from Deng_Enxi.Database.rename_db import rename_db
 
 executor = ThreadPoolExecutor()
 
@@ -26,9 +27,7 @@ async def simple_cmd(client: Client, message: Message):
             video_path = f"simple_{message.from_user.id}.mp4"
             await asyncio.get_event_loop().run_in_executor(executor, generate_video, video_path)
 
-            from Deng_Enxi.Database.rename_db import rename_db
-            rexbots = rename_db
-            user_settings = await rexbots.get_user_settings(user_id)
+            user_settings = await rename_db.get_user_settings(user_id)
             send_as_setting = user_settings.get("send_as", "Document").lower() if user_settings else "document"
 
             if send_as_setting == "document":

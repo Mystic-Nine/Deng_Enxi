@@ -8,6 +8,7 @@ from Deng_Enxi import app
 from config import config
 from Deng_Enxi.Functions.task_queue import task_queue
 from Deng_Enxi.Functions.auto_rename_utils import get_ffmpeg
+from Deng_Enxi.Database.rename_db import rename_db
 
 from Deng_Enxi.Plugins.marge import user_sessions as marge_sessions
 from Deng_Enxi.Plugins.zip import zip_sessions
@@ -42,8 +43,6 @@ async def run_ffmpeg_concat(files, output_path, user_id):
 async def process_merge(client, message, user_id):
     from Deng_Enxi.Functions.auto_rename_utils import marge_progress_for_pyrogram
     import time
-    from Deng_Enxi.Database.rename_db import rename_db
-    rexbots = rename_db
     from Deng_Enxi.Functions.gofile import upload_to_gofile
 
     MARGE_IMG = "https://graph.org/file/046e30dd5476fdbe1bdc7-d9a90e8714bf01a480.jpg"
@@ -114,7 +113,7 @@ async def process_merge(client, message, user_id):
                 media_type = "document"
 
             # Upload Logic
-            upload_dest = await rexbots.get_upload_dest(user_id)
+            upload_dest = await rename_db.get_upload_dest(user_id)
             file_size = os.path.getsize(output_path)
 
             from Deng_Enxi.Functions.gdrive import is_gdrive_configured, upload_to_gdrive
@@ -130,7 +129,7 @@ async def process_merge(client, message, user_id):
                 parts = await split_file_if_needed(output_path)
                 is_split = len(parts) > 1
 
-                user_settings = await rexbots.get_user_settings(user_id)
+                user_settings = await rename_db.get_user_settings(user_id)
                 send_as_setting = user_settings.get("send_as", "Document").lower() if user_settings else "document"
 
                 for part_idx, part_path in enumerate(parts, 1):
@@ -189,8 +188,6 @@ async def process_merge(client, message, user_id):
 async def process_zip(client, message, user_id):
     from Deng_Enxi.Functions.auto_rename_utils import progress_for_pyrogram
     import time
-    from Deng_Enxi.Database.rename_db import rename_db
-    rexbots = rename_db
     from Deng_Enxi.Functions.gofile import upload_to_gofile
 
     queue = zip_sessions[user_id]
@@ -244,7 +241,7 @@ async def process_zip(client, message, user_id):
                     if os.path.exists(file):
                         zipf.write(file, os.path.basename(file))
 
-            upload_dest = await rexbots.get_upload_dest(user_id)
+            upload_dest = await rename_db.get_upload_dest(user_id)
             file_size = os.path.getsize(output_path)
 
             from Deng_Enxi.Functions.gdrive import is_gdrive_configured, upload_to_gdrive
