@@ -10,6 +10,73 @@ from Deng_Enxi import app
 from config import config
 from Deng_Enxi.Functions.auto_rename_utils import progress_for_pyrogram, get_ffmpeg, get_ffprobe
 from Deng_Enxi.Functions.task_queue import task_queue
+from Deng_Enxi.Database.rename_db import rename_db
+
+
+def apply_user_settings_to_cmd(cmd_list: list, user_settings: dict) -> list:
+    vcodec = user_settings.get("vcodec", "libx264")
+    acodec_raw = user_settings.get("acodec", "Opus")
+    abitrate = user_settings.get("abitrate", "48k")
+    preset = user_settings.get("preset", "veryfast")
+    crf = user_settings.get("crf", 27)
+    tune = user_settings.get("tune", "none")
+
+    # Map audio codecs
+    if acodec_raw.lower() == "opus":
+        acodec = "libopus"
+    elif acodec_raw.lower() == "mp3":
+        acodec = "libmp3lame"
+    elif acodec_raw.lower() == "aac":
+        acodec = "aac"
+    else:
+        acodec = acodec_raw
+
+    # Apply vcodec
+    if "-c:v" in cmd_list:
+        idx = cmd_list.index("-c:v")
+        cmd_list[idx + 1] = vcodec
+
+    # Apply acodec
+    if "-c:a" in cmd_list:
+        idx = cmd_list.index("-c:a")
+        cmd_list[idx + 1] = acodec
+
+    # Apply abitrate
+    if "-b:a" in cmd_list:
+        idx = cmd_list.index("-b:a")
+        cmd_list[idx + 1] = abitrate
+
+    if vcodec == "copy":
+        # Remove preset, crf, vf, pix_fmt
+        for arg in ["-preset", "-crf", "-vf", "-pix_fmt"]:
+            if arg in cmd_list:
+                idx = cmd_list.index(arg)
+                del cmd_list[idx:idx+2]
+    else:
+        # Update preset, crf
+        if "-preset" in cmd_list:
+            idx = cmd_list.index("-preset")
+            cmd_list[idx + 1] = preset
+        if "-crf" in cmd_list:
+            idx = cmd_list.index("-crf")
+            cmd_list[idx + 1] = str(crf)
+
+        # Insert tune if not none
+        if tune != "none":
+            # Insert after preset if possible
+            if "-preset" in cmd_list:
+                idx = cmd_list.index("-preset")
+                cmd_list.insert(idx + 2, "-tune")
+                cmd_list.insert(idx + 3, tune)
+            else:
+                # Append before output file
+                out_file_idx = len(cmd_list) - 1
+                if cmd_list[-1] == "-y":
+                    out_file_idx = len(cmd_list) - 2
+                cmd_list.insert(out_file_idx, "-tune")
+                cmd_list.insert(out_file_idx + 1, tune)
+
+    return cmd_list
 
 
 def get_ffcode_template(quality: str) -> str:
@@ -208,9 +275,14 @@ async def encode_cmd(client: Client, message: Message):
 
             total_duration = await get_video_duration(input_path)
 
+            user_settings = await rename_db.get_user_settings(user_id)
+
             template = get_ffcode_template(quality)
             cmd_str = template.format(input_path, progress_file, output_path)
             cmd_list = shlex.split(cmd_str)
+
+            cmd_list = apply_user_settings_to_cmd(cmd_list, user_settings)
+
             if cmd_list and cmd_list[0] == "ffmpeg":
                 cmd_list[0] = get_ffmpeg()
 

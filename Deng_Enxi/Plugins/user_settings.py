@@ -7,7 +7,6 @@ from Deng_Enxi.Database.rename_db import rename_db
 rexbots = rename_db
 
 CRF_OPTIONS = [18, 20, 23, 25, 27, 28, 30]
-RES_OPTIONS = ["360p", "480p", "720p", "1080p"]
 PRESET_OPTIONS = ["ultrafast", "superfast", "veryfast", "faster", "fast", "medium", "slow"]
 TUNE_OPTIONS = ["none", "film", "animation", "grain", "stillimage", "fastdecode", "zerolatency"]
 VCODEC_OPTIONS = ["libx264", "libx265", "copy"]
@@ -20,7 +19,6 @@ async def build_settings_panel(user_id: int):
     thumb_id = await rexbots.get_thumbnail(user_id)
 
     crf = settings.get("crf", 27)
-    res = settings.get("resolution", "480p")
     preset = settings.get("preset", "veryfast")
     tune = settings.get("tune", "none")
     vcodec = settings.get("vcodec", "libx264")
@@ -33,7 +31,6 @@ async def build_settings_panel(user_id: int):
     text = (
         "⚙️ **User Settings Panel**\n\n"
         f"• **CRF:** `{crf}`\n"
-        f"• **Resolution:** `{res}`\n"
         f"• **Preset:** `{preset}`\n"
         f"• **Tune:** `{tune}`\n"
         f"• **Video codec:** `{vcodec}`\n"
@@ -47,10 +44,9 @@ async def build_settings_panel(user_id: int):
     keyboard = InlineKeyboardMarkup([
         [
             InlineKeyboardButton(f"CRF: {crf}", callback_data="uset_cycle_crf"),
-            InlineKeyboardButton(f"Res: {res}", callback_data="uset_cycle_res")
+            InlineKeyboardButton(f"Preset: {preset}", callback_data="uset_cycle_preset")
         ],
         [
-            InlineKeyboardButton(f"Preset: {preset}", callback_data="uset_cycle_preset"),
             InlineKeyboardButton(f"Tune: {tune}", callback_data="uset_cycle_tune")
         ],
         [
@@ -92,12 +88,6 @@ async def user_settings_callback(client: Client, callback_query: CallbackQuery):
         idx = (CRF_OPTIONS.index(curr) + 1) % len(CRF_OPTIONS) if curr in CRF_OPTIONS else 0
         await rexbots.set_user_setting(user_id, "crf", CRF_OPTIONS[idx])
         await callback_query.answer(f"CRF set to {CRF_OPTIONS[idx]}")
-
-    elif action == "cycle_res":
-        curr = settings.get("resolution", "480p")
-        idx = (RES_OPTIONS.index(curr) + 1) % len(RES_OPTIONS) if curr in RES_OPTIONS else 0
-        await rexbots.set_user_setting(user_id, "resolution", RES_OPTIONS[idx])
-        await callback_query.answer(f"Resolution set to {RES_OPTIONS[idx]}")
 
     elif action == "cycle_preset":
         curr = settings.get("preset", "veryfast")
@@ -164,7 +154,7 @@ __help__ = """㊀ 𝖯𝗅𝗎𝗀𝗂𝗇 : 𝖴𝗌𝖾𝗋 𝖲𝖾𝗍𝗍�
  ✧ /us : 𝖵𝗂𝖾𝗐 𝖠𝗇𝖽 𝖢𝗈𝗇𝖿𝗂𝗀𝗎𝗋𝖾 𝖸𝗈𝗎𝗋 𝖴𝗌𝖾𝗋 𝖮𝗉𝗍𝗂𝗈𝗇𝗌.
  ✧ /usersettings : 𝖵𝗂𝖾𝗐 𝖠𝗇𝖽 𝖢𝗈𝗇𝖿𝗂𝗀𝗎𝗋𝖾 𝖸𝗈𝗎𝗋 𝖴𝗌𝖾𝗋 𝖮𝗉𝗍𝗂𝗈𝗇𝗌.
 
-❐ 𝖭𝗈𝗍𝖾 : 𝖢𝗈𝗇𝖿𝗂𝗀𝗎𝗋𝖾 𝖢𝖱𝖥 𝖱𝖾𝗌𝗈𝗅𝗎𝗍𝗂𝗈𝗇 𝖯𝗋𝖾𝗌𝖾𝗍 𝖳𝗎𝗇𝖾 𝖢𝗈𝖽𝖾𝖼𝗌 𝖠𝗎𝗍𝗈 𝖤𝗇𝖼𝗈𝖽𝖾 𝖠𝗇𝖽 𝖲𝖾𝗇𝖽 𝖠𝗌.
+❐ 𝖭𝗈𝗍𝖾 : 𝖢𝗈𝗇𝖿𝗂𝗀𝗎𝗋𝖾 𝖢𝖱𝖥 𝖯𝗋𝖾𝗌𝖾𝗍 𝖳𝗎𝗇𝖾 𝖢𝗈𝖽𝖾𝖼𝗌 𝖠𝗎𝗍𝗈 𝖤𝗇𝖼𝗈𝖽𝖾 𝖠𝗇𝖽 𝖲𝖾𝗇𝖽 𝖠𝗌.
 
 ───────────────────────
 〶 𝖯𝗈𝗐𝖾𝗋𝖾𝖽 𝖡𝗒 𝖬𝗒𝗌𝗍𝗂𝖼 𝖭𝗂𝗇𝖾
