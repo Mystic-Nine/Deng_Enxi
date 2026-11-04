@@ -13,83 +13,115 @@ from Deng_Enxi.Functions.task_queue import task_queue
 from Deng_Enxi.Database.rename_db import rename_db
 
 
-def apply_user_settings_to_cmd(cmd_list: list, user_settings: dict) -> list:
-    vcodec = user_settings.get("vcodec", "libx264")
-    acodec_raw = user_settings.get("acodec", "Opus")
-    abitrate = user_settings.get("abitrate", "48k")
-    preset = user_settings.get("preset", "veryfast")
-    crf = user_settings.get("crf", 27)
-    tune = user_settings.get("tune", "none")
 
-    # Map audio codecs
-    if acodec_raw.lower() == "opus":
-        acodec = "libopus"
-    elif acodec_raw.lower() == "mp3":
-        acodec = "libmp3lame"
-    elif acodec_raw.lower() == "aac":
-        acodec = "aac"
-    else:
-        acodec = acodec_raw
+LOOKAHEAD_CAP = 20
+X264_LOOKAHEAD = {
+    "ultrafast": 0, "superfast": 0, "veryfast": 10, "faster": 20,
+    "fast": 30, "medium": 40, "slow": 50, "slower": 60, "veryslow": 60,
+}
 
-    # Apply vcodec
-    if "-c:v" in cmd_list:
-        idx = cmd_list.index("-c:v")
-        cmd_list[idx + 1] = vcodec
+VALID_TUNES = {
+    "libx264": ("film", "animation", "grain", "stillimage", "fastdecode", "zerolatency"),
+    "libx265": ("film", "animation", "grain", "fastdecode", "zerolatency"),
+}
+NO_BITRATE_CODECS = ("copy", "flac", "alac", "pcm_s16le")
+VIDEO_LABELS = {"libx264": "H.264", "libx265": "H.265 (HEVC)", "copy": "Copy"}
+AUDIO_LABELS = {"libopus": "Opus", "libmp3lame": "MP3", "aac": "AAC", "copy": "Copy"}
 
-    # Apply acodec
-    if "-c:a" in cmd_list:
-        idx = cmd_list.index("-c:a")
-        cmd_list[idx + 1] = acodec
+def _number(value, default=0.0):
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return default
 
-    # Apply abitrate
-    if "-b:a" in cmd_list:
-        idx = cmd_list.index("-b:a")
-        cmd_list[idx + 1] = abitrate
+async def media_info(path):
+    try:
+        process = await asyncio.create_subprocess_exec(
+            "ffprobe", "-v", "quiet", "-print_format", "json", "-show_format", "-show_streams", path,
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+        )
+        try:
+            stdout, _ = await asyncio.wait_for(process.communicate(), timeout=30)
+        except asyncio.TimeoutError:
+            process.kill()
+            return {}
+        return json.loads(stdout.decode()) if process.returncode == 0 else {}
+    except Exception as e:
+        return {}
 
-    if vcodec == "copy":
-        # Remove preset, crf, vf, pix_fmt
-        for arg in ["-preset", "-crf", "-vf", "-pix_fmt"]:
-            while arg in cmd_list:
-                idx = cmd_list.index(arg)
-                del cmd_list[idx:idx+2]
-    else:
-        # Update preset, crf
-        if "-preset" in cmd_list:
-            idx = cmd_list.index("-preset")
-            cmd_list[idx + 1] = preset
-        if "-crf" in cmd_list:
-            idx = cmd_list.index("-crf")
-            cmd_list[idx + 1] = str(crf)
+def parse_media(info):
+    streams = info.get("streams", [])
+    video = next((s for s in streams if s.get("codec_type") == "video"), {})
+    duration = _number(info.get("format", {}).get("duration")) or _number(video.get("duration"))
+    return {
+        "duration": duration,
+        "width": int(video.get("width") or 0),
+        "height": int(video.get("height") or 0),
+        "audio_channels": [
+            int(s.get("channels") or 0) for s in streams if s.get("codec_type") == "audio"
+        ],
+    }
 
-        # Insert tune if not none
-        if tune != "none":
-            # Insert after preset if possible
-            if "-preset" in cmd_list:
-                idx = cmd_list.index("-preset")
-                cmd_list.insert(idx + 2, "-tune")
-                cmd_list.insert(idx + 3, tune)
-            else:
-                # Append before output file
-                out_file_idx = len(cmd_list) - 1
-                if cmd_list[-1] == "-y":
-                    out_file_idx = len(cmd_list) - 2
-                cmd_list.insert(out_file_idx, "-tune")
-                cmd_list.insert(out_file_idx + 1, tune)
+def get_file_size(path):
+    try:
+        return os.path.getsize(path)
+    except OSError:
+        return 0
 
-    return cmd_list
+def _video_args(codec, preset, tune, threads):
+    args = []
+    if tune in VALID_TUNES.get(codec, ()):
+        args += ["-tune", tune]
+    if codec == "libx264" and X264_LOOKAHEAD.get(preset, 40) > LOOKAHEAD_CAP:
+        args += ["-x264-params", f"rc-lookahead={LOOKAHEAD_CAP}"]
+    if codec == "libx265":
+        params = "log-level=error"
+        if threads:
+            params = f"pools={threads}:frame-threads={min(threads, 2)}:{params}"
+        args += ["-x265-params", params]
+    return args
+
+def _audio_args(codec, bitrate, channels):
+    if codec == "copy":
+        return ["-c:a", "copy"]
+    args = ["-c:a", codec]
+    if codec not in NO_BITRATE_CODECS:
+        args += ["-b:a", bitrate]
+    for index, count in enumerate(channels):
+        if count == 6:
+            args += [f"-filter:a:{index}", "channelmap=channel_layout=5.1"]
+        if count > 2 and codec == "libmp3lame":
+            args += [f"-ac:a:{index}", "2"]
+        elif count > 6 and codec == "libvorbis":
+            args += [f"-ac:a:{index}", "6"]
+    return args
+
+def build_command(src, dst, settings, audio_channels):
+    codec = settings.get("codec", "libx264")
+    preset = settings.get("preset", "veryfast")
+    height = int(str(settings.get("resolution", "854x480")).split("x")[-1])
+    threads = 0
+    thread_args = ["-threads", str(threads)] if threads else []
+    scale = (
+        f"scale=w='if(gte(iw,ih),-2,min({height},iw))':"
+        f"h='if(gte(iw,ih),min({height},ih),-2)',format=yuv420p"
+    )
+
+    cmd = []
+    cmd += [
+        "ffmpeg", "-hide_banner", "-loglevel", "warning", "-nostats", "-progress", "pipe:1",
+        *thread_args, "-i", src,
+        "-map", "0:v:0", "-map", "0:a?", "-map", "0:s?", "-map", "0:t?",
+        "-vf", scale,
+        "-c:v", codec, "-crf", str(settings.get("crf", "27")), "-preset", preset,
+        *_video_args(codec, preset, settings.get("tune", "none"), threads),
+        *thread_args,
+        *_audio_args(settings.get("audio_codec", "libopus"), str(settings.get("audio_bitrate", "48k")), audio_channels),
+        "-c:s", "copy", "-c:t", "copy", "-max_muxing_queue_size", "1024", "-metadata", "title=", "-y", dst,
+    ]
+    return cmd
 
 
-def get_ffcode_template(quality: str) -> str:
-    quality = quality.lower().strip()
-    if quality in ["1080p", "1080"]:
-        return config.FFCODE_1080
-    elif quality in ["720p", "720"]:
-        return config.FFCODE_720
-    elif quality in ["480p", "480"]:
-        return config.FFCODE_480
-    elif quality in ["360p", "360"]:
-        return config.FFCODE_360
-    return config.FFCODE_720
 
 
 def extract_media(message: Message):
@@ -101,69 +133,6 @@ def extract_media(message: Message):
     return media_msg
 
 
-async def get_video_duration(file_path: str) -> float:
-    ffprobe = get_ffprobe()
-    if ffprobe and shutil.which(ffprobe):
-        cmd = [
-            ffprobe,
-            "-v", "quiet",
-            "-print_format", "json",
-            "-show_format",
-            file_path
-        ]
-        try:
-            process = await asyncio.create_subprocess_exec(
-                *cmd,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE
-            )
-            stdout, stderr = await process.communicate()
-            info = json.loads(stdout)
-            duration = float(info.get("format", {}).get("duration", 0))
-            if duration > 0:
-                return duration
-        except Exception:
-            pass
-
-    # Fallback to ffmpeg -i inspection
-    ffmpeg_exe = get_ffmpeg()
-    if ffmpeg_exe:
-        try:
-            process = await asyncio.create_subprocess_exec(
-                ffmpeg_exe, "-i", file_path,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE
-            )
-            _, stderr = await process.communicate()
-            err_text = stderr.decode(errors="ignore")
-            import re
-            m = re.search(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)", err_text)
-            if m:
-                h, m, s = m.groups()
-                dur = int(h) * 3600 + int(m) * 60 + float(s)
-                if dur > 0:
-                    return dur
-        except Exception:
-            pass
-
-    try:
-        import cv2
-        cap = cv2.VideoCapture(file_path)
-        if cap.isOpened():
-            fps = cap.get(cv2.CAP_PROP_FPS)
-            frame_count = cap.get(cv2.CAP_PROP_FRAME_COUNT)
-            cap.release()
-            if fps > 0 and frame_count > 0:
-                return frame_count / fps
-    except Exception:
-        pass
-
-    return 0.0
-
-
-def parse_ffmpeg_progress_seconds(content: str) -> float:
-    if not content:
-        return 0.0
 
     out_time_ms = None
     out_time_str = None
@@ -195,26 +164,6 @@ def parse_ffmpeg_progress_seconds(content: str) -> float:
     return 0.0
 
 
-async def monitor_ffmpeg_progress(process, progress_file, total_duration, sts, quality, start_time):
-    while process.returncode is None:
-        if os.path.exists(progress_file) and total_duration > 0:
-            try:
-                with open(progress_file, "r") as f:
-                    content = f.read()
-                current_sec = parse_ffmpeg_progress_seconds(content)
-                if current_sec > 0:
-                    await progress_for_pyrogram(
-                        current=int(current_sec),
-                        total=int(total_duration),
-                        ud_type="Encoding",
-                        message=sts,
-                        start=start_time,
-                        mode=f"Encode ({quality})"
-                    )
-            except Exception:
-                pass
-        await asyncio.sleep(3)
-
 
 @app.on_message(filters.command(["1080p", "720p", "480p", "360p", "encode"], prefixes=config.COMMAND_PREFIXES))
 async def encode_cmd(client: Client, message: Message):
@@ -240,8 +189,9 @@ async def encode_cmd(client: Client, message: Message):
 
     if not media_msg:
         return await message.reply_text(
-            "**Encode Commands Usage:**\n\n"
-            "• Reply to a video/file message with `/1080p`, `/720p`, `/480p`, `/360p`, or `/encode [quality]`.\n"
+            "**Encode Commands Usage:**\n\n" \
+
+            "• Reply to a video/file message with `/1080p`, `/720p`, `/480p`, `/360p`, or `/encode [quality]`.\n" \
             "• Example: Reply to a video with `/1080p` or `/encode 1080p`."
         )
 
@@ -257,7 +207,6 @@ async def encode_cmd(client: Client, message: Message):
 
         input_path = None
         output_path = os.path.join(temp_dir, f"encoded_{quality}.mp4")
-        progress_file = os.path.join(temp_dir, "progress.txt")
 
         try:
             c_time = time.time()
@@ -273,15 +222,44 @@ async def encode_cmd(client: Client, message: Message):
 
             await sts.edit_text(f"⏳ Encoding video to **{quality}**... Please wait.")
 
-            total_duration = await get_video_duration(input_path)
+            media_info_data = await media_info(input_path)
+            parsed_media = parse_media(media_info_data)
+            total_duration = parsed_media.get("duration", 0.0)
+            audio_channels = parsed_media.get("audio_channels", [])
 
             user_settings = await rename_db.get_user_settings(user_id)
+            if not user_settings:
+                user_settings = {}
 
-            template = get_ffcode_template(quality)
-            cmd_str = template.format(input_path, progress_file, output_path)
-            cmd_list = shlex.split(cmd_str)
+            # Map quality to height
+            height = int(quality.replace("p", ""))
 
-            cmd_list = apply_user_settings_to_cmd(cmd_list, user_settings)
+            # Adjust audio codec logic from user_settings (acodec -> audio_codec)
+            acodec_raw = user_settings.get("acodec", "Opus")
+            if acodec_raw.lower() == "opus":
+                audio_codec = "libopus"
+            elif acodec_raw.lower() == "mp3":
+                audio_codec = "libmp3lame"
+            elif acodec_raw.lower() == "aac":
+                audio_codec = "aac"
+            else:
+                audio_codec = acodec_raw
+
+            settings = {
+                "codec": user_settings.get("vcodec", "libx264"),
+                "preset": user_settings.get("preset", "veryfast"),
+                "crf": user_settings.get("crf", 27),
+                "tune": user_settings.get("tune", "none"),
+                "audio_codec": audio_codec,
+                "audio_bitrate": user_settings.get("abitrate", "48k"),
+                "resolution": f"scale=-2:{height}" if height else "854x480"
+            }
+            if height:
+               settings["resolution"] = f"scale=-2:{height}"
+            else:
+               settings["resolution"] = "854x480"
+
+            cmd_list = build_command(input_path, output_path, settings, audio_channels)
 
             if cmd_list and cmd_list[0] == "ffmpeg":
                 cmd_list[0] = get_ffmpeg()
@@ -293,21 +271,66 @@ async def encode_cmd(client: Client, message: Message):
                 stderr=asyncio.subprocess.PIPE
             )
 
-            monitor_task = asyncio.create_task(
-                monitor_ffmpeg_progress(process, progress_file, total_duration, sts, quality, e_time)
-            )
+            # We don't have monitor_ffmpeg_progress anymore, but we can read progress from pipe if we set -progress pipe:1
+            # But earlier code used -progress pipe:1 in build_command and no progress update here.
+            # I'll just wait for it.
 
-            stdout, stderr = await process.communicate()
 
-            monitor_task.cancel()
+            async def _read_progress(stream, state):
+                async for raw in stream:
+                    key, _, value = raw.decode(errors="ignore").strip().partition("=")
+                    state[key] = value
+
+            state = {}
+            reader = asyncio.ensure_future(_read_progress(process.stdout, state))
+
+            async def monitor():
+                while process.returncode is None:
+                    if total_duration > 0:
+                        microseconds = state.get("out_time_us") or state.get("out_time_ms") or "0"
+                        current_sec = int(microseconds) / 1_000_000 if microseconds.lstrip("-").isdigit() else 0.0
+                        if current_sec > 0:
+                            await progress_for_pyrogram(
+                                current=int(current_sec),
+                                total=int(total_duration),
+                                ud_type="Encoding",
+                                message=sts,
+                                start=e_time,
+                                mode=f"Encode ({quality})"
+                            )
+                    await asyncio.sleep(3)
+
+
+
+
+            monitor_task = asyncio.ensure_future(monitor())
+
+            # Read stderr
+            async def _read_stderr(stream):
+                output = b""
+                async for chunk in stream:
+                    output += chunk
+                return output
+
+            stderr_task = asyncio.ensure_future(_read_stderr(process.stderr))
+
+            # Use process.wait() instead of communicate() to avoid concurrent read errors
+            # since reader is already reading process.stdout
+
             try:
-                await monitor_task
-            except asyncio.CancelledError:
+                await asyncio.wait({monitor_task, reader, stderr_task, asyncio.ensure_future(process.wait())}, return_when=asyncio.ALL_COMPLETED)
+            except Exception:
                 pass
 
+            monitor_task.cancel()
+
+            stderr_data = stderr_task.result() if stderr_task.done() else b""
+
             if process.returncode != 0 or not os.path.exists(output_path):
-                error_msg = stderr.decode() if stderr else "Unknown error"
+                error_msg = stderr_data.decode(errors="ignore") if stderr_data else "Unknown error"
                 return await sts.edit_text(f"❌ Encoding failed:\n`{error_msg[-300:]}`")
+
+
 
             await sts.edit_text(f"⏳ Uploading **{quality}** encoded video...")
 
@@ -326,11 +349,11 @@ async def encode_cmd(client: Client, message: Message):
             parts = await split_file_if_needed(output_path)
             is_split = len(parts) > 1
 
-            user_settings = await rename_db.get_user_settings(user_id)
             send_as_setting = user_settings.get("send_as", "Document").lower() if user_settings else "document"
 
             for part_idx, part_path in enumerate(parts, 1):
                 p_caption = f"{caption}\n\n**Part {part_idx}/{len(parts)}**" if is_split else caption
+
                 if send_as_setting == "document":
                     await message.reply_document(
                         document=part_path,
