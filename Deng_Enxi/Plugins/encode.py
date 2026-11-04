@@ -28,6 +28,93 @@ NO_BITRATE_CODECS = ("copy", "flac", "alac", "pcm_s16le")
 VIDEO_LABELS = {"libx264": "H.264", "libx265": "H.265 (HEVC)", "copy": "Copy"}
 AUDIO_LABELS = {"libopus": "Opus", "libmp3lame": "MP3", "aac": "AAC", "copy": "Copy"}
 
+
+def apply_user_settings_to_cmd(cmd_list, settings):
+    acodec_raw = settings.get("acodec", "").lower()
+    audio_codec = None
+    if acodec_raw == "opus":
+        audio_codec = "libopus"
+    elif acodec_raw == "mp3":
+        audio_codec = "libmp3lame"
+    elif acodec_raw:
+        audio_codec = acodec_raw
+
+    vcodec = settings.get("vcodec")
+    preset = settings.get("preset")
+    crf = settings.get("crf")
+    tune = settings.get("tune")
+    abitrate = settings.get("abitrate")
+
+    res = []
+    i = 0
+    while i < len(cmd_list):
+        arg = cmd_list[i]
+
+        if arg == "-c:v" or arg == "-vcodec":
+            res.append(arg)
+            res.append(str(vcodec) if vcodec else cmd_list[i+1])
+            i += 2
+            continue
+
+        if arg == "-c:a" or arg == "-acodec":
+            res.append(arg)
+            res.append(str(audio_codec) if audio_codec else cmd_list[i+1])
+            i += 2
+            continue
+
+        if arg == "-b:a":
+            res.append(arg)
+            res.append(str(abitrate) if abitrate else cmd_list[i+1])
+            i += 2
+            continue
+
+        if arg == "-preset":
+            if vcodec == "copy":
+                i += 2
+                continue
+            res.append(arg)
+            res.append(str(preset) if preset else cmd_list[i+1])
+            i += 2
+            continue
+
+        if arg == "-crf":
+            if vcodec == "copy":
+                i += 2
+                continue
+            res.append(arg)
+            res.append(str(crf) if crf else cmd_list[i+1])
+            i += 2
+            continue
+
+        if arg == "-vf" or arg == "-filter:v":
+            if vcodec == "copy":
+                i += 2
+                continue
+            res.append(arg)
+            res.append(cmd_list[i+1])
+            i += 2
+            continue
+
+        if arg == "-pix_fmt":
+            if vcodec == "copy":
+                i += 2
+                continue
+            res.append(arg)
+            res.append(cmd_list[i+1])
+            i += 2
+            continue
+
+        res.append(arg)
+        i += 1
+
+    if tune and str(tune).lower() != "none" and vcodec != "copy":
+        if "-c:v" in res:
+            idx = res.index("-c:v") + 2
+            res.insert(idx, "-tune")
+            res.insert(idx + 1, str(tune))
+
+    return res
+
 def _number(value, default=0.0):
     try:
         return float(value)
@@ -99,7 +186,15 @@ def _audio_args(codec, bitrate, channels):
 def build_command(src, dst, settings, audio_channels):
     codec = settings.get("codec", "libx264")
     preset = settings.get("preset", "veryfast")
-    height = int(str(settings.get("resolution", "854x480")).split("x")[-1])
+    res_str = str(settings.get("resolution", "854x480"))
+    if ":" in res_str:
+        height_val = res_str.split(":")[-1]
+    else:
+        height_val = res_str.split("x")[-1]
+    try:
+        height = int(height_val)
+    except ValueError:
+        height = 480
     threads = 0
     thread_args = ["-threads", str(threads)] if threads else []
     scale = (
@@ -259,7 +354,20 @@ async def encode_cmd(client: Client, message: Message):
             else:
                settings["resolution"] = "854x480"
 
+            # Use build_command to apply the complex mappings
             cmd_list = build_command(input_path, output_path, settings, audio_channels)
+
+            # Use apply_user_settings_to_cmd to apply logic like removing preset for copy
+            # We map user_settings again slightly so the apply function works
+            raw_user_settings = {
+                "vcodec": user_settings.get("vcodec", "libx264"),
+                "acodec": user_settings.get("acodec", "Opus"),
+                "abitrate": user_settings.get("abitrate", "48k"),
+                "preset": user_settings.get("preset", "veryfast"),
+                "crf": user_settings.get("crf", 27),
+                "tune": user_settings.get("tune", "none")
+            }
+            cmd_list = apply_user_settings_to_cmd(cmd_list, raw_user_settings)
 
             if cmd_list and cmd_list[0] == "ffmpeg":
                 cmd_list[0] = get_ffmpeg()
