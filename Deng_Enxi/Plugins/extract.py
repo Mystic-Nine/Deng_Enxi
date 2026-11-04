@@ -10,6 +10,7 @@ from pyrogram.types import Message, InlineKeyboardMarkup, InlineKeyboardButton, 
 from Deng_Enxi import app
 from config import config
 from Deng_Enxi.Functions.auto_rename_utils import progress_for_pyrogram, get_ffmpeg, get_ffprobe
+from Deng_Enxi.Database.rename_db import rename_db
 
 logger = logging.getLogger(__name__)
 
@@ -268,9 +269,7 @@ async def extract_stream_callback(client: Client, callback_query: CallbackQuery)
 
         if os.path.exists(output_path):
             u_time = time.time()
-            from Deng_Enxi.Database.rename_db import rename_db
-            rexbots = rename_db
-            user_settings = await rexbots.get_user_settings(target_user_id)
+            user_settings = await rename_db.get_user_settings(target_user_id)
             send_as_setting = user_settings.get("send_as", "Document").lower() if user_settings else "document"
 
             if send_as_setting == "video" and output_path.lower().endswith((".mp4", ".mkv", ".avi", ".webm")):

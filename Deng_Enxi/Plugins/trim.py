@@ -4,6 +4,7 @@ from Deng_Enxi import app
 from config import Config
 from Deng_Enxi.Functions.auto_rename_utils import progress_for_pyrogram, get_ffmpeg
 from Deng_Enxi.Functions.task_queue import task_queue
+from Deng_Enxi.Database.rename_db import rename_db
 import os
 import time
 import asyncio
@@ -86,9 +87,7 @@ async def trim_video(client: Client, message: Message):
             parts = await split_file_if_needed(output_path)
             is_split = len(parts) > 1
 
-            from Deng_Enxi.Database.rename_db import rename_db
-            rexbots = rename_db
-            user_settings = await rexbots.get_user_settings(user_id)
+            user_settings = await rename_db.get_user_settings(user_id)
             send_as_setting = user_settings.get("send_as", "Document").lower() if user_settings else "document"
 
             for part_idx, part_path in enumerate(parts, 1):
