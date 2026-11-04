@@ -49,7 +49,7 @@ def apply_user_settings_to_cmd(cmd_list: list, user_settings: dict) -> list:
     if vcodec == "copy":
         # Remove preset, crf, vf, pix_fmt
         for arg in ["-preset", "-crf", "-vf", "-pix_fmt"]:
-            if arg in cmd_list:
+            while arg in cmd_list:
                 idx = cmd_list.index(arg)
                 del cmd_list[idx:idx+2]
     else:
