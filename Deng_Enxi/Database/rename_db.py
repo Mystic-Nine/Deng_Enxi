@@ -149,7 +149,6 @@ class Seishiro:
             "vcodec": "libx264",
             "acodec": "Opus",
             "abitrate": "48k",
-            "auto_encode": True,
             "send_as": "Document"
         }
         try:

@@ -4,7 +4,6 @@ import glob
 import os
 from Deng_Enxi.Functions.auto_rename_utils import get_ffmpeg, get_ffprobe
 from Deng_Enxi.__main__ import load_all_modules, LOADED_MODULES
-from config import config
 
 class TestFFmpegAndHelpPanels(unittest.TestCase):
 
@@ -17,15 +16,9 @@ class TestFFmpegAndHelpPanels(unittest.TestCase):
         ffprobe_bin = get_ffprobe()
         self.assertTrue(ffprobe_bin, "get_ffprobe() should return a non-empty binary string")
 
-    def test_config_ffcode_presets(self):
-        for attr in ["FFCODE_1080", "FFCODE_720", "FFCODE_480", "FFCODE_360"]:
-            code = getattr(config, attr, None)
-            self.assertIsNotNone(code, f"{attr} should be defined in config")
-            self.assertIn("yuv420p", code, f"{attr} should specify pix_fmt yuv420p for standard player compatibility")
-
     def test_help_panels_formatting(self):
         load_all_modules()
-        self.assertGreaterEqual(len(LOADED_MODULES), 19, "All 19 plugins should be loaded")
+        self.assertGreaterEqual(len(LOADED_MODULES), 18, "All 18 plugins should be loaded")
 
         header_prefix = "㊀ 𝖯𝗅𝗎𝗀𝗂𝗇 :"
         footer_powered = "〶 𝖯𝗈𝗐𝖾𝗋𝖾𝖽 𝖡𝗒 𝖬𝗒𝗌𝗍𝗂𝖼 𝖭𝗂𝗇𝖾"

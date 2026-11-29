@@ -80,7 +80,7 @@ async def start_cmd(_, message: Message):
     await add_user(message.from_user.id)
 
     if len(message.command) > 1 and message.command[1] == "help":
-        await help_command(Client, message)
+        await help_command(_, message)
         return
 
     caption = get_start_text(message.from_user.first_name)

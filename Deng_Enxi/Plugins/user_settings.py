@@ -24,7 +24,6 @@ async def build_settings_panel(user_id: int):
     vcodec = settings.get("vcodec", "libx264")
     acodec = settings.get("acodec", "Opus")
     abitrate = settings.get("abitrate", "48k")
-    auto_encode = "ON" if settings.get("auto_encode", True) else "OFF"
     send_as = settings.get("send_as", "Document")
     thumb_status = "Set ✅" if thumb_id else "Not set"
 
@@ -36,7 +35,6 @@ async def build_settings_panel(user_id: int):
         f"• **Video codec:** `{vcodec}`\n"
         f"• **Audio codec:** `{acodec}`\n"
         f"• **Audio bitrate:** `{abitrate}`\n"
-        f"• **Auto encode:** `{auto_encode}`\n"
         f"• **Send as:** `{send_as}`\n"
         f"• **Thumbnail:** `{thumb_status}`"
     )
@@ -54,8 +52,7 @@ async def build_settings_panel(user_id: int):
             InlineKeyboardButton(f"A-Codec: {acodec}", callback_data="uset_cycle_acodec")
         ],
         [
-            InlineKeyboardButton(f"A-Bitrate: {abitrate}", callback_data="uset_cycle_abitrate"),
-            InlineKeyboardButton(f"Auto Encode: {auto_encode}", callback_data="uset_toggle_autoencode")
+            InlineKeyboardButton(f"A-Bitrate: {abitrate}", callback_data="uset_cycle_abitrate")
         ],
         [
             InlineKeyboardButton(f"Send as: {send_as}", callback_data="uset_toggle_sendas"),
@@ -119,12 +116,6 @@ async def user_settings_callback(client: Client, callback_query: CallbackQuery):
         await rexbots.set_user_setting(user_id, "abitrate", ABITRATE_OPTIONS[idx])
         await callback_query.answer(f"Audio bitrate set to {ABITRATE_OPTIONS[idx]}")
 
-    elif action == "toggle_autoencode":
-        curr = settings.get("auto_encode", True)
-        new_val = not curr
-        await rexbots.set_user_setting(user_id, "auto_encode", new_val)
-        await callback_query.answer(f"Auto encode set to {'ON' if new_val else 'OFF'}")
-
     elif action == "toggle_sendas":
         curr = settings.get("send_as", "Document")
         new_val = "Video" if curr == "Document" else "Document"
@@ -154,7 +145,7 @@ __help__ = """㊀ 𝖯𝗅𝗎𝗀𝗂𝗇 : 𝖴𝗌𝖾𝗋 𝖲𝖾𝗍𝗍�
  ✧ /us : 𝖵𝗂𝖾𝗐 𝖠𝗇𝖽 𝖢𝗈𝗇𝖿𝗂𝗀𝗎𝗋𝖾 𝖸𝗈𝗎𝗋 𝖴𝗌𝖾𝗋 𝖮𝗉𝗍𝗂𝗈𝗇𝗌.
  ✧ /usersettings : 𝖵𝗂𝖾𝗐 𝖠𝗇𝖽 𝖢𝗈𝗇𝖿𝗂𝗀𝗎𝗋𝖾 𝖸𝗈𝗎𝗋 𝖴𝗌𝖾𝗋 𝖮𝗉𝗍𝗂𝗈𝗇𝗌.
 
-❐ 𝖭𝗈𝗍𝖾 : 𝖢𝗈𝗇𝖿𝗂𝗀𝗎𝗋𝖾 𝖢𝖱𝖥 𝖯𝗋𝖾𝗌𝖾𝗍 𝖳𝗎𝗇𝖾 𝖢𝗈𝖽𝖾𝖼𝗌 𝖠𝗎𝗍𝗈 𝖤𝗇𝖼𝗈𝖽𝖾 𝖠𝗇𝖽 𝖲𝖾𝗇𝖽 𝖠𝗌.
+❐ 𝖭𝗈𝗍𝖾 : 𝖢𝗈𝗇𝖿𝗂𝗀𝗎𝗋𝖾 𝖢𝖱𝖥 𝖯𝗋𝖾𝗌𝖾𝗍 𝖳𝗎𝗇𝖾 𝖢𝗈𝖽𝖾𝖼𝗌 𝖠𝗇𝖽 𝖲𝖾𝗇𝖽 𝖠𝗌.
 
 ───────────────────────
 〶 𝖯𝗈𝗐𝖾𝗋𝖾𝖽 𝖡𝗒 𝖬𝗒𝗌𝗍𝗂𝖼 𝖭𝗂𝗇𝖾

@@ -30,10 +30,4 @@ class config:
     MONGODB_URI = "mongodb+srv://lededo7799_db_user:sPOmYeKw5XWnFXVU@cluster0.qvm1prv.mongodb.net/?appName=Cluster0" # Use Local Hosted Or Atlas !!
     DATABASE_NAME = "Shizuka1"
 
-    # FFCODE
-    FFCODE_1080 = os.environ.get("FFCODE_1080", 'ffmpeg -i {} -preset superfast -c:v libx264 -crf 23 -vf "scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2" -c:a aac -b:a 128k -pix_fmt yuv420p -map 0:v? -map 0:a? -progress {} {} -y')
-    FFCODE_720 = os.environ.get("FFCODE_720", 'ffmpeg -i {} -preset superfast -c:v libx264 -crf 25 -vf "scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2" -c:a aac -b:a 96k -pix_fmt yuv420p -map 0:v? -map 0:a? -progress {} {} -y')
-    FFCODE_480 = os.environ.get("FFCODE_480", 'ffmpeg -i {} -preset superfast -c:v libx264 -crf 27 -vf "scale=854:480:force_original_aspect_ratio=decrease,pad=854:480:(ow-iw)/2:(oh-ih)/2" -c:a aac -b:a 64k -pix_fmt yuv420p -map 0:v? -map 0:a? -progress {} {} -y')
-    FFCODE_360 = os.environ.get("FFCODE_360", 'ffmpeg -i {} -preset superfast -c:v libx264 -crf 28 -vf "scale=640:360:force_original_aspect_ratio=decrease,pad=640:360:(ow-iw)/2:(oh-ih)/2" -c:a aac -b:a 48k -pix_fmt yuv420p -map 0:v? -map 0:a? -progress {} {} -y')
-
 Config = config
