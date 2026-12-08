@@ -133,7 +133,7 @@ async def media_info(path):
             process.kill()
             return {}
         return json.loads(stdout.decode()) if process.returncode == 0 else {}
-    except Exception as e:
+    except Exception:
         return {}
 
 def parse_media(info):
@@ -226,37 +226,6 @@ def extract_media(message: Message):
         if reply.video or reply.document or reply.animation:
             media_msg = reply
     return media_msg
-
-
-
-    out_time_ms = None
-    out_time_str = None
-
-    for line in content.splitlines():
-        line = line.strip()
-        if line.startswith("out_time_ms="):
-            val = line.split("=", 1)[1].strip()
-            if val.isdigit():
-                out_time_ms = float(val)
-        elif line.startswith("out_time="):
-            out_time_str = line.split("=", 1)[1].strip()
-
-    if out_time_ms is not None and out_time_ms > 0:
-        return out_time_ms / 1000000.0
-
-    if out_time_str and out_time_str != "N/A":
-        parts = out_time_str.split(":")
-        try:
-            if len(parts) == 3:
-                h, m, s = float(parts[0]), float(parts[1]), float(parts[2])
-                return h * 3600 + m * 60 + s
-            elif len(parts) == 2:
-                m, s = float(parts[0]), float(parts[1])
-                return m * 60 + s
-        except Exception:
-            pass
-
-    return 0.0
 
 
 
