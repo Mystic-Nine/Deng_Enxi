@@ -9,7 +9,6 @@ from Deng_Enxi import app, log, scheduler
 from config import config
 from Deng_Enxi.Database.user_db import add_user
 from Deng_Enxi.Functions.on_start import edit_restart_message, clear_downloads_folder
-from Deng_Enxi.Functions.state import initialize_services
 
 MODULES = ["Plugins"]
 LOADED_MODULES = {}
@@ -261,8 +260,6 @@ if __name__ == "__main__":
             bot_details = await app.get_me()
             log.info(f"Bot Configured: Name: {bot_details.first_name}, ID: {bot_details.id}, Username: @{bot_details.username}")
 
-            # Initialize services that might need the client to be running
-            initialize_services()
             edit_restart_message()
             clear_downloads_folder()
 

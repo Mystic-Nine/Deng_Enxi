@@ -6,7 +6,6 @@ requests
 pytz
 pillow
 httpx[http2]
-python-arq
 opencv-python-headless
 tgcrypto
 apscheduler
