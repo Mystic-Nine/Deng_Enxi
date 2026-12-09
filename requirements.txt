@@ -7,11 +7,11 @@ pytz
 pillow
 httpx[http2]
 opencv-python-headless
-tgcrypto
 apscheduler
 moviepy
 psutil
 aiohttp
+aiofiles
 google-api-python-client
 google-auth-httplib2
 google-auth-oauthlib
