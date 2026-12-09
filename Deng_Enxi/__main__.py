@@ -1,4 +1,5 @@
 import os
+import re
 import hashlib
 import importlib
 import asyncio
@@ -27,6 +28,26 @@ def get_start_text(first_name: str) -> str:
         f"───────────────────────\n\n"
         f"I Am 𝖣𝖾𝗇𝗀 𝖤𝗇𝗑𝗂 ( 𝖵𝗂𝖽𝖾𝗈 𝖳𝗈𝗈𝗅𝗌 )♡, 𝖸𝗈𝗎𝗋 𝖵𝗂𝖽𝖾𝗈 𝖳𝗈𝗈𝗅𝗌 𝖡𝗈𝗍, 𝖣𝖾𝗌𝗂𝗀𝗇𝖾𝖽 𝖳𝗈 𝖧𝖾𝗅𝗉 𝖸𝗈𝗎 𝖶𝗂𝗍𝗁 𝖬𝗎𝗅𝗍𝗂𝗉𝗅𝖾 𝖵𝗂𝖽𝖾𝗈 𝖳𝗈𝗈𝗅𝗌 & 𝖬𝗎𝗅𝗍𝗂 𝖳𝖺𝗌𝗄 𝖲𝗎𝗉𝗉𝗈𝗋𝗍 𝖮𝗇 𝖮𝗇𝖾 𝖡𝗈𝗍.\n\n"
         f"───────────────────────\n\n"
+        f"〶 𝖯𝗈𝗐𝖾𝗋𝖾𝖽 𝖡𝗒 𝖬𝗒𝗌𝗍𝗂𝖼 𝖭𝗂𝗇𝖾"
+    )
+
+COMMAND_LINE_RE = re.compile(r"✧\s*/([A-Za-z0-9_]+)")
+
+def count_commands() -> int:
+    """Count the distinct commands listed in the help text of the loaded modules."""
+    commands = set()
+    for help_text in LOADED_MODULES.values():
+        commands.update(COMMAND_LINE_RE.findall(help_text or ""))
+    return len(commands)
+
+def get_help_panel_text(prefixes: str) -> str:
+    return (
+        f"➲ 𝖧𝖾𝗋𝖾 𝖨𝗌 𝖸𝗈𝗎𝗋 𝖧𝖾𝗅𝗉 𝖯𝖺𝗇𝖾𝗅 :\n\n"
+        f"⌬ 𝖠𝗏𝖺𝗂𝗅𝖺𝖻𝗅𝖾 𝖯𝗋𝖾𝖿𝗂𝗑𝖾𝗌 :  {prefixes}\n\n"
+        f"⌬ 𝖳𝗈𝗍𝖺𝗅 𝖢𝗈𝗆𝗆𝖺𝗇𝖽𝗌 : {count_commands()}\n\n"
+        f"⌬ 𝖳𝗈𝗍𝖺𝗅 𝖯𝗅𝗎𝗀𝗂𝗇𝗌 : {len(LOADED_MODULES)}\n\n"
+        f"⌬ 𝖣𝖾𝗏𝖾𝗅𝗈𝗉𝖾𝗋 : 𝖲𝗂𝖺𝗆 [ 𝖢𝗈𝗋𝖾 𝖣𝖾𝗏𝖾𝗅𝗈𝗉𝖾𝗋 ]\n\n"
+        f"───────────────────────\n"
         f"〶 𝖯𝗈𝗐𝖾𝗋𝖾𝖽 𝖡𝗒 𝖬𝗒𝗌𝗍𝗂𝖼 𝖭𝗂𝗇𝖾"
     )
 
@@ -109,11 +130,7 @@ async def st_back_callback(client, query: CallbackQuery):
 async def help_command(client, message: Message):
     prefixes = " ".join(config.COMMAND_PREFIXES)
     await message.reply(
-        text=f"**𝖧𝖾𝗋𝖾 𝗂𝗌 𝗍𝗁𝖾 𝗅𝗂𝗌𝗍 𝗈𝖿 𝖺𝗅𝗅 𝗆𝗒 𝗆𝗈𝖽𝗎𝗅𝖾𝗌!**\n"
-             f"**𝖢𝗅𝗂𝖼𝗄 𝗈𝗇 𝖺 𝗆𝗈𝖽𝗎𝗅𝖾 𝖻𝖾𝗅𝗈𝗐 𝗍𝗈 𝗀𝖾𝗍 𝖽𝖾𝗍𝖺𝗂𝗅𝖾𝖽 𝗂𝗇𝖿𝗈𝗋𝗆𝖺𝗍𝗂𝗈𝗇 𝖺𝖻𝗈𝗎𝗍 𝗂𝗍.**\n\n"
-             f"🔹 **𝖠𝗏𝖺𝗂𝗅𝖺𝖻𝗅𝖾 𝖯𝗋𝖾𝖿𝗂𝗑𝖾𝗌:** {prefixes} \n\n"
-             f"**𝖥𝗈𝗎𝗇𝖽 𝖺 𝖻𝗎𝗀?**\n"
-             f"𝖱𝖾𝗉𝗈𝗋𝗍 𝗂𝗍 𝗎𝗌𝗂𝗇𝗀 𝗍𝗁𝖾 /𝖻𝗎𝗀 𝖼𝗈𝗆𝗆𝖺𝗇𝖽, 𝖺𝗇𝖽 𝖨’𝗅𝗅 𝗀𝖾𝗍 𝗂𝗍 𝖿𝗂𝗑𝖾𝖽 𝖺𝗌 𝗌𝗈𝗈𝗇 𝖺𝗌 𝗉𝗈𝗌𝗌𝗂𝖻𝗅𝖾!",
+        text=get_help_panel_text(prefixes),
         reply_markup=get_paginated_buttons()
     )
 
@@ -140,11 +157,7 @@ async def source_code(_, clb: CallbackQuery):
 async def show_help_menu(client, query: CallbackQuery):
     prefixes = " ".join(config.COMMAND_PREFIXES)
     await query.message.edit(
-        text=f"**𝖧𝖾𝗋𝖾 𝗂𝗌 𝗍𝗁𝖾 𝗅𝗂𝗌𝗍 𝗈𝖿 𝖺𝗅𝗅 𝗆𝗒 𝗆𝗈𝖽𝗎𝗅𝖾𝗌!**\n"
-             f"**𝖢𝗅𝗂𝖼𝗄 𝗈𝗇 𝖺 𝗆𝗈𝖽𝗎𝗅𝖾 𝖻𝖾𝗅𝗈𝗐 𝗍𝗈 𝗀𝖾𝗍 𝖽𝖾𝗍𝖺𝗂𝗅𝖾𝖽 𝗂𝗇𝖿𝗈𝗋𝗆𝖺𝗍𝗂𝗈𝗇 𝖺𝖻𝗈𝗎𝗍 𝗂𝗍.**\n\n"
-             f"🔹 **𝖠𝗏𝖺𝗂𝗅𝖺𝖻𝗅𝖾 𝖯𝗋𝖾𝖿𝗂𝗑𝖾𝗌:** {prefixes} \n\n"
-             f"**𝖥𝗈𝗎𝗇𝖽 𝖺 𝖻𝗎𝗀?**\n"
-             f"𝖱𝖾𝗉𝗈𝗋𝗍 𝗂𝗍 𝗎𝗌𝗂𝗇𝗀 𝗍𝗁𝖾 /𝖻𝗎𝗀 𝖼𝗈𝗆𝗆𝖺𝗇𝖽, 𝖺𝗇𝖽 𝖨’𝗅𝗅 𝗀𝖾𝗍 𝗂𝗍 𝖿𝗂𝗑𝖾𝖽 𝖺𝗌 𝗌𝗈𝗈𝗇 𝖺𝗌 𝗉𝗈𝗌𝗌𝗂𝖻𝗅𝖾!",
+        text=get_help_panel_text(prefixes),
         reply_markup=get_paginated_buttons()
     )
 
@@ -187,11 +200,7 @@ async def handle_pagination_callback(client, query: CallbackQuery):
         prefixes = " ".join(config.COMMAND_PREFIXES)
 
         await query.message.edit(
-            text=f"**𝖧𝖾𝗋𝖾 𝗂𝗌 𝗍𝗁𝖾 𝗅𝗂𝗌𝗍 𝗈𝖿 𝖺𝗅𝗅 𝗆𝗒 𝗆𝗈𝖽𝗎𝗅𝖾𝗌!**\n"
-                 f"**𝖢𝗅𝗂𝖼𝗄 𝗈𝗇 𝖺 𝗆𝗈𝖽𝗎𝗅𝖾 𝖻𝖾𝗅𝗈𝗐 𝗍𝗈 𝗀𝖾𝗍 𝖽𝖾𝗍𝖺𝗂𝗅𝖾𝖽 𝗂𝗇𝖿𝗈𝗋𝗆𝖺𝗍𝗂𝗈𝗇 𝖺𝖻𝗈𝗎𝗍 𝗂𝗍.**\n\n"
-                 f"🔹 **𝖠𝗏𝖺𝗂𝗅𝖺𝖻𝗅𝖾 𝖯𝗋𝖾𝖿𝗂𝗑𝖾𝗌:** {prefixes} \n\n"
-                 f"**𝖥𝗈𝗎𝗇𝖽 𝖺 𝖻𝗎𝗀?**\n"
-                 f"𝖱𝖾𝗉𝗈𝗋𝗍 𝗂𝗍 𝗎𝗌𝗂𝗇𝗀 𝗍𝗁𝖾 /𝖻𝗎𝗀 𝖼𝗈𝗆𝗆𝖺𝗇𝖽, 𝖺𝗇𝖽 𝖨’𝗅𝗅 𝗀𝖾𝗍 𝗂𝗍 𝖿𝗂𝗑𝖾𝖽 𝖺𝗌 𝗌𝗈𝗈𝗇 𝖺𝗌 𝗉𝗈𝗌𝗌𝗂𝖻𝗅𝖾!",
+            text=get_help_panel_text(prefixes),
             reply_markup=get_paginated_buttons(page)
         )
         await query.answer()
@@ -212,11 +221,7 @@ async def handle_main_menu_callback(client, query: CallbackQuery):
 
     try:
         await query.message.edit(
-            text=f"**𝖧𝖾𝗋𝖾 𝗂𝗌 𝗍𝗁𝖾 𝗅𝗂𝗌𝗍 𝗈𝖿 𝖺𝗅𝗅 𝗆𝗒 𝗆𝗈𝖽𝗎𝗅𝖾𝗌!**\n"
-                 f"**𝖢𝗅𝗂𝖼𝗄 𝗈𝗇 𝖺 𝗆𝗈𝖽𝗎𝗅𝖾 𝖻𝖾𝗅𝗈𝗐 𝗍𝗈 𝗀𝖾𝗍 𝖽𝖾𝗍𝖺𝗂𝗅𝖾𝖽 𝗂𝗇𝖿𝗈𝗋𝗆𝖺𝗍𝗂𝗈𝗇 𝖺𝖻𝗈𝗎𝗍 𝗂𝗍.**\n\n"
-                 f"🔹 **𝖠𝗏𝖺𝗂𝗅𝖺𝖻𝗅𝖾 𝖯𝗋𝖾𝖿𝗂𝗑𝖾𝗌:** {prefixes} \n\n"
-                 f"**𝖥𝗈𝗎𝗇𝖽 𝖺 𝖻𝗎𝗀?**\n"
-                 f"𝖱𝖾𝗉𝗈𝗋𝗍 𝗂𝗍 𝗎𝗌𝗂𝗇𝗀 𝗍𝗁𝖾 /𝖻𝗎𝗀 𝖼𝗈𝗆𝗆𝖺𝗇𝖽, 𝖺𝗇𝖽 𝖨’𝗅𝗅 𝗀𝖾𝗍 𝗂𝗍 𝖿𝗂𝗑𝖾𝖽 𝖺𝗌 𝗌𝗈𝗈𝗇 𝖺𝗌 𝗉𝗈𝗌𝗌𝗂𝖻𝗅𝖾!",
+            text=get_help_panel_text(prefixes),
             reply_markup=get_paginated_buttons()
         )
         await query.answer()
